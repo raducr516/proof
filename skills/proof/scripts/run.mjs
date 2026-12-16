@@ -74,10 +74,16 @@ export function finish(dir) {
       throw Error('Mismatched suite capture')
     controls.push(record.suite)
   }
+  const draft = evaluate({...b,level:start.settings.level},o,dir,controls)
+  const repair = draft.rows.filter(r=>r.repair).map(r=>({id:r.id,problem:r.actual}))
+  if (repair.length) return {run:b.run,status:'INCOMPLETE',sealed:false,
+    reason:'Evidence needs repair. The run is still open: fix only the named evidence from output already captured, then run the same command again. Do not retest.',
+    repair,rows:[]}
   const file = 'scope.log'
   const sha256 = create(dir,file,start.scope.action+'\n'+start.scope.actual+'\n')
   controls.push({...start.scope,file,sha256})
   const report = evaluate({...b,level:start.settings.level},o,dir,controls)
+  for (const row of report.rows) delete row.repair
   report.settings = start.settings
   report.startedAt = start.startedAt
   report.finishedAt = new Date().toISOString()

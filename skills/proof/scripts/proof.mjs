@@ -32,6 +32,7 @@ async function main([command,...args]) {
   const dir = directory(saved ? args.shift() : command)
   const options = flags(args,['--md','--html','--pdf','--no-pdf'])
   const report = saved ? replay(dir) : finish(dir)
+  if (report.sealed === false) return report
   const {pdf:policy,evidence} = report.settings
   const pdf = options.has('--pdf') || (!saved && !options.has('--no-pdf') &&
     (policy==='always' || (policy==='issues' && report.status!=='PASS')))

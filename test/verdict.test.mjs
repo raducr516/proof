@@ -72,9 +72,9 @@ test('a copy of generated evidence cannot satisfy a manual check', t => {
   f.init(); f.exec()
   f.observe([{...f.r,action:'node',actual:'passed'}])
   f.write('save.txt',f.read('suite.log'))
-  const {rows} = f.finish(2)
-  assert.equal(rows[0].status,'INCOMPLETE')
-  assert.equal(rows.find(r=>r.id==='SUITE').status,'PASS')
+  const open = f.finish(2)
+  assert.equal(open.sealed,false)
+  assert.match(open.repair.find(r=>r.id==='R1').problem,/more than one check or repeats another file/)
 })
 test('a screenshot and a direct image cannot reuse identical bytes', t => {
   const f = fixture(t)

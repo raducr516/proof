@@ -6,6 +6,9 @@ import { validImage } from './reports.mjs'
 const textName = /^[a-zA-Z0-9_-]+\.(txt|log)$/
 const imageName = /^[a-zA-Z0-9_-]+\.(png|webp)$/
 const invalid = actual => ({status:'INCOMPLETE', actual})
+// A claimed PASS/FAIL whose evidence is malformed can be repaired before the
+// run is sealed. The agent fixes the file from output it already captured.
+const repairable = actual => ({...invalid(actual), repair:true})
 
 function proof(dir, file, row) {
   if (!text(file)) return
@@ -47,13 +50,14 @@ function observed(dir, row, check, reused) {
   if (hash) Object.assign(partial,{file,sha256:hash})
   if (screenshot !== undefined) {
     const imageHash = text(screenshot) && imageName.test(screenshot) && proof(dir,screenshot)
-    if (!imageHash) return invalid('Invalid screenshot')
+    if (!imageHash) return status === 'INCOMPLETE' ? invalid('Invalid screenshot')
+      : repairable(`Screenshot ${screenshot} is missing or not a valid static PNG/WebP with a simple name`)
     Object.assign(partial,{screenshot,screenshotSha256:imageHash})
   }
   if (status === 'INCOMPLETE') return {...partial,...invalid(text(actual) ? actual : 'Missing blocker')}
   if (check.ambiguous) return invalid('Unresolved criterion: '+check.expect)
-  if (!['PASS','FAIL'].includes(status)) return invalid('Status must be PASS, FAIL or INCOMPLETE')
-  if (!text(action) || !text(actual) || !hash || reused) return invalid(rejection(dir,row,reused))
+  if (!['PASS','FAIL'].includes(status)) return repairable('Status must be PASS, FAIL or INCOMPLETE')
+  if (!text(action) || !text(actual) || !hash || reused) return repairable(rejection(dir,row,reused))
   return {...partial,status,actual}
 }
 

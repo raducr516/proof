@@ -33,6 +33,6 @@ test('published skill example actually runs with fresh evidence and captured sui
     "import {validate} from './validator.mjs'; console.log(validate('abc'))"],{cwd:f.cwd,encoding:'utf8'}).trim()
   assert.equal(actual,observations.rows[0].actual)
   f.write('observations.json',{...observations,run:f.run})
-  f.write('validator.txt',"validate('abc')\n"+actual)
+  f.write('validator.txt',`action: ${observations.rows[0].action}\nactual: ${actual}\n`)
   assert.deepEqual(f.finish(0).rows.map(r=>r.id),['R1','SUITE','SCOPE'])
 })

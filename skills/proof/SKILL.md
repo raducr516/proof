@@ -13,7 +13,7 @@ Use synthetic data and trusted, local, non-mutating commands. Do not edit the pr
 
 Read the original task, corrections and restrictions. Missing task → INCOMPLETE, explain why. Split independent conditions, quote each one verbatim, keep the latest active wording, include negative constraints. Check the list against the full request a second time before testing. Keep ambiguous items with `ambiguous:true` and explain the missing criterion in `expect`.
 
-Use the absolute path of this skill's `scripts/proof.mjs` as `CLI`. Work at the target's Git root. Use Node.js 22+. Keep absolute paths across shells.
+Use the absolute path of this skill's `scripts/proof.mjs` as `CLI`. Work at the target's Git root. Use Node.js 22+. Keep absolute paths across shells. This file is the complete contract, so do not read the scripts. Chain config, run creation, brief, init and exec in as few shell calls as practical.
 
 ```sh
 node "$CLI" config
@@ -61,9 +61,9 @@ When a behavior must work in multiple contexts, state them in the brief and cove
 - **NETWORK, OVERFLOW** — For deep web checks, inspect unexpected new HTTP 4xx/5xx failures and test horizontal overflow on mobile. Exclude expected negative-test responses.
 - **HTTP, EXIT, BOUNDARY** — For the selected API, CLI or library profile, test valid and invalid inputs through the public interface and capture the actual response, exit status or boundary behavior.
 
-Save a distinct UTF-8 .txt or .log per check inside RUN containing the exact action and actual strings plus direct output. Simple ASCII filenames using letters, digits, underscores or hyphens. No links or subdirectories. Keep each text file under 4 MiB. Attach a static PNG/WebP up to 8 MiB as `screenshot` or use it as `file` for a directly visible result. Review and remove secrets, private paths and personal data before writing anything, including screenshots. If safe evidence is unavailable, mark the check INCOMPLETE with a concrete reason. Do not reuse stale files. Attach each file only once. If several checks refer to the same screenshot, put it on the viewport control and use separate direct observations for the other checks. Duplicating the same bytes under different names invalidates the affected claims.
+Save a distinct UTF-8 .txt or .log per check inside RUN. Begin it with the lines `action: <action>` and `actual: <actual>`, copied character for character from its observation row, then add the direct output. Generate each row and its file from the same values, for example in one small script, so they cannot drift. Simple ASCII filenames using letters, digits, underscores or hyphens. No links or subdirectories. Keep each text file under 4 MiB. Attach a static PNG/WebP up to 8 MiB as `screenshot` or use it as `file` for a directly visible result. Review and remove secrets, private paths and personal data before writing anything, including screenshots. If safe evidence is unavailable, mark the check INCOMPLETE with a concrete reason. Do not reuse stale files. Attach each file only once. If several checks refer to the same screenshot, put it on the viewport control and use separate direct observations for the other checks. Duplicating the same bytes under different names invalidates the affected claims.
 
-Write `observations.json` with the same run and a row for each manual check. Example for the brief above, with `validator.txt` containing both `validate('abc')` and `false`:
+Write `observations.json` with the same run and a row for each manual check. Example for the brief above. `validator.txt` starts with `action: validate('abc')` and `actual: false`.
 
 ```json
 {
@@ -81,5 +81,7 @@ node "$CLI" "$RUN"
 ```
 
 Do not redirect stdout to report.json. Proof writes it directly. Use `--md`, `--html`, `--pdf` or `--no-pdf` for one run. Default PDF on FAIL or INCOMPLETE, HTML fallback if Chromium is unavailable. Use `replay "$RUN" --pdf` to export a sealed report later and `diff "$OLD" "$RUN"` to compare sealed runs. Replay does not retest. Use a fresh run after source changes.
+
+If the result has `sealed:false`, the run is still open. Fix only the listed `repair` items from output you already captured, then run the same command again. Do not start a new run or retest.
 
 Preserve the engine verdict. PASS = 0, FAIL = 1, INCOMPLETE = 2. If the engine cannot run, the run is invalidated or JSON is missing, report INCOMPLETE and the blocker. Never claim unconfirmed results. Summarize confirmed R items out of total, then each ID with observation, evidence path or reason. Give the first useful next step, absolute paths to actual report files and any export warning. Stop without fixes.
