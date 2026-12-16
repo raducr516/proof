@@ -84,5 +84,19 @@ test('a screenshot and a direct image cannot reuse identical bytes', t => {
   f.write('first.png',png)
   f.write('second.png',png)
   const rows = [{...f.r,screenshot:'first.png'},{...f.r,id:'R2',file:'second.png'}]
-  assert.deepEqual(evaluate(b,{run:f.run,rows},f.dir).rows.slice(0,2).map(r=>r.status),['INCOMPLETE','INCOMPLETE'])
+  assert.deepEqual(evaluate(b,{run:f.run,rows},f.dir).rows.slice(0,2).map(r=>r.status),['PASS','INCOMPLETE'])
+})
+test('a repeated optional screenshot never masks a failure supported by independent logs', t => {
+  const f = fixture(t)
+  f.observe()
+  f.write('mobile.txt','tap Save\nblocked')
+  f.write('first.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'))
+  const rows = [
+    {...f.r,screenshot:'first.png'},
+    {id:'MOBILE',status:'FAIL',action:'tap Save',actual:'blocked',file:'mobile.txt',screenshot:'first.png'}
+  ]
+  const result = evaluate({...f.b,ui:true},{run:f.run,rows},f.dir)
+  assert.equal(result.status,'FAIL')
+  assert.equal(result.rows.find(row=>row.id==='MOBILE').status,'FAIL')
+  assert.equal(result.rows.filter(row=>row.screenshot).length,1)
 })
