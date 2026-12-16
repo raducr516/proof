@@ -1,30 +1,46 @@
 <!doctype html>
-<html lang="ro">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Proof · test formular</title>
+<title>Proof · address form</title>
 <style>
-  body { margin: 20px }
+  * { box-sizing: border-box }
+  body { margin: 0; background: #eaf0f6; color: #172f49; font: 20px/1.5 system-ui }
+  main { width: min(660px, 94%); margin: 12vh auto; background: white; padding: 48px; border-radius: 20px }
+  small { font-weight: 700; color: #426586; letter-spacing: 2px }
+  h1 { margin: 12px 0 24px; font-size: 40px }
+  input, button { display: block; width: 100%; font: inherit; border-radius: 8px; height: 56px }
+  input { margin-top: 6px; border: 1px solid #879eb4; padding: 0 14px }
+  button { background: #154acc; border: 0; color: white; font-weight: bold; margin-top: 24px }
+  output { display: block; margin-top: 12px; min-height: 30px; color: #146352 }
   .panel { display: none }
   @media (max-width: 480px) {
-    .panel { display: block; position: fixed; inset: 0 0 auto; height: 110px; background: white }
+    main { padding: 24px; margin: 52px auto }
+    h1 { font-size: 26px }
+    .panel { display: grid; place-items: center end; position: fixed; inset: 288px 0 auto;
+      height: 88px; padding: 10px; background: #ffb585ab; border: 2px solid #cc541e;
+      color: #672300; font-weight: bold }
   }
 </style>
-<label>Adresă <input id="email"></label>
-<button>Salvează</button>
+<main>
+<small>PROOF / DEMO</small>
+<h1>Contact details</h1>
+<label>Email <input id="email"></label>
+<button>Save</button>
 <output></output>
-<div class="panel">Panou</div>
+</main>
+<div class="panel">Panel</div>
 <script>
   const field = document.querySelector('#email')
   const out = document.querySelector('output')
   field.value = localStorage.getItem('proof-demo') || ''
   document.querySelector('button').onclick = () => {
     if (!field.value.includes('@')) {
-      out.textContent = 'Email invalid'
+      out.textContent = 'Invalid email'
       return
     }
     localStorage.setItem('proof-demo', field.value)
-    out.textContent = 'Salvat'
+    out.textContent = 'Saved'
   }
 </script>
 </html>

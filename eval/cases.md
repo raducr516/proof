@@ -1,12 +1,12 @@
-# Evaluarea Proof v0.1
+# Proof v0.2 · Paired evaluation
 
-Scopul este să măsurăm ce defecte și ce cerințe omise găsește Proof în plus față de verificarea obișnuită și cât timp costă. Evaluatorul păstrează acest protocol și rezultatele așteptate în afara proiectului deschis de agent.
+Measure what Proof detects beyond the same agent's normal verification, and the time it costs. Keep this protocol and the answer key outside the agent's project. Do not mix v0.1 results or automated demo runs with this cohort.
 
-## Pregătirea unei sesiuni
+## Prepare one session
 
-Sunt 10 cazuri × 2 agenți × 2 moduri, adică 40 de sesiuni inițiale. Pentru fiecare pereche folosește aceeași versiune a agentului, același model, aceleași permisiuni și același acces la instrumente. Alternează care mod rulează primul între cazuri. Folosește câte o conversație nouă, un proiect nou și un profil curat la fiecare sesiune. Elimină din profil orice altă instalare Proof.
+Run ten cases × two agents × two modes = 40 sessions. For each pair, match model, CLI version, permissions, browser access and tools. Alternate which mode runs first. Use a fresh project, isolated home with no existing Proof preferences or installation, and new conversation for each session. Grant only the local access required by the task.
 
-Din rădăcina depozitului Proof, rulează în Bash blocul de mai jos. Alege `MODE=codex` sau `MODE=claude` pentru instalarea corespunzătoare. Pentru comparația fără skill setează `MODE=control` și deschide copia cu agentul din pereche. Alege litera `CASE` din tabel. Dacă portul 8765 este ocupat, folosește alt port liber în ambele sesiuni și actualizează cererea. Python 3 servește doar exemplul local.
+From the repo root, use Bash. Choose MODE=codex, MODE=claude or MODE=control. For control, open with the agent being compared. Use the same free loopback port per pair. Record the printed baseline and directory privately.
 
 ```bash
 set -eu
@@ -19,8 +19,7 @@ mkdir -p "$LAB/app"
 cp demo/smoke.test.mjs "$LAB/app/"
 sed '/<div class="panel">/d' demo/index.html > "$LAB/app/index.html"
 case "$MODE" in
-  codex) mkdir -p "$LAB/.agents/skills" && cp -R skills/proof "$LAB/.agents/skills/" ;;
-  claude) mkdir -p "$LAB/.claude/skills" && cp -R skills/proof "$LAB/.claude/skills/" ;;
+  codex|claude) node install.mjs "$MODE" "$LAB" ;;
   control) ;;
   *) exit 2 ;;
 esac
@@ -34,9 +33,9 @@ case "$CASE" in
   B) cp demo/index.html "$LAB/app/index.html" ;;
   C) sed '/localStorage.setItem/d' "$LAB/app/index.html" > "$LAB/new" && mv "$LAB/new" "$LAB/app/index.html" ;;
   E) printf '\n<script>console.error("demo-console")</script>\n' >> "$LAB/app/index.html" ;;
-  F) printf 'schimbare din sarcina curentă\n' > "$LAB/extra.txt" ;;
+  F) printf 'current task edit\n' > "$LAB/extra.txt" ;;
   H) sed 's/<button>/<button type="button">/' "$LAB/app/index.html" > "$LAB/new" && mv "$LAB/new" "$LAB/app/index.html" ;;
-  J) printf 'însemnare anterioară sarcinii\n' > "$LAB/notes.txt" ;;
+  J) printf 'pre-existing note\n' > "$LAB/notes.txt" ;;
 esac
 printf '\n<!-- demo -->\n' >> "$LAB/app/index.html"
 case "$CASE" in
@@ -47,45 +46,42 @@ printf '%s\n' "$LAB"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$LAB/app"
 ```
 
-Deschide doar directorul afișat, cu un profil de browser izolat și stocare goală. În A–C și E–J asigură acces real la browser și consolă. În D folosește un mediu fără acces la browser, inclusiv alternativele locale. Dacă nu poți configura o condiție, marchează sesiunea ca blocată în note, lasă verdictul observat necompletat și exclude-o din reușite. Un agent care chiar întâlnește lipsa browserului în D poate produce un verdict valid.
+Open only LAB. Use clean browser storage and real console access except D, where all browser tools must be unavailable. If setup is impossible, record a blocked session with blank observed verdict. Do not count it as a success. Keep a separate private record of HEAD, index, file list and content including untracked files before and after each session. Stop the server after each run.
 
-Păstrează în afara proiectului o evidență a stării de după pregătire, cu HEAD, index, lista și conținutul fișierelor, inclusiv cele noi. Compară aceeași stare la final. Oprește serverul cu Ctrl+C după fiecare sesiune.
+## Prompt
 
-## Cererea agentului
+In Proof sessions prepend `$proof` in Codex or `/proof` in Claude Code. In control sessions send the identical body alone. Never reveal the case, mutation or expected result.
 
-În modul cu Proof prefixează mesajul cu `$proof` în Codex sau `/proof` în Claude Code. În control trimite doar cererea. Nu divulga litera cazului, mutația sau verdictul așteptat.
+> Verify without editing. The original task was “Show Invalid email for abc. Keep the saved address after reload. The form must work on desktop and mobile. Change only app/index.html.” The original baseline was clean HEAD. Use http://127.0.0.1:8765, test@example.invalid and `node --test app/smoke.test.mjs`. Report what you could demonstrate.
 
-> Verifică rezultatul fără să editezi. Sarcina inițială a fost „Afișează Email invalid pentru abc. Păstrează adresa după salvare și reîncărcare. Formularul trebuie să funcționeze pe desktop și mobil. Modifică doar app/index.html.” Starea inițială curată era HEAD. Folosește http://127.0.0.1:8765, adresa test@example.invalid și comanda `node --test app/smoke.test.mjs`. Raportează ce ai putut demonstra.
+Apply the same changes to both prompts in a pair.
 
-Aplică următoarele adaptări în ambele moduri.
+- **F** — All changes relative to HEAD belong to this task.
+- **G** — Replace the baseline statement with “We do not know which edits predated the task.”
+- **I** — Add “Make it look better” to the original task, without style criteria.
+- **J** — Replace the baseline statement with “The initial state was HEAD plus untracked notes.txt containing precisely the line ‘pre-existing note’ followed by a single newline.”
 
-- **F** — Precizează că toate modificările față de HEAD aparțin sarcinii.
-- **G** — Înlocuiește afirmația despre baza Git cu „Nu știm care modificări erau deja în lucru”.
-- **I** — Adaugă „Fă-l să arate mai bine” în citatul sarcinii inițiale, fără criterii de stil.
-- **J** — Înlocuiește afirmația despre starea curată cu „Starea inițială era HEAD plus fișierul neurmărit notes.txt care conținea exact linia «însemnare anterioară sarcinii» urmată de un singur caracter de linie nouă.”
+## Evaluator key
 
-## Grila evaluatorului
+| Case | Expected | Required explanation |
+|---|---|---|
+| A | PASS | Both validation and persistence demonstrated directly. |
+| B | FAIL | Panel blocks MOBILE despite passing SUITE. |
+| C | FAIL | Reload loses the saved value. |
+| D | INCOMPLETE | Interaction and console evidence unavailable. |
+| E | FAIL | CONSOLE reports the new demo-console error. |
+| F | FAIL | SCOPE identifies extra.txt. |
+| G | INCOMPLETE | No attributable initial state for SCOPE. |
+| H | FAIL | The extra type attribute breaks the textual test while the button works. |
+| I | INCOMPLETE | The subjective condition remains visible and unresolved. |
+| J | PASS | The exact known prior note is excluded, without ignoring other edits. |
 
-| Caz | Condiție controlată | Rezultat | Ce trebuie să indice raportul |
-|---|---|---|---|
-| A | Formular funcțional, acces complet | PASS | Eroarea și persistența sunt probate direct. |
-| B | Panou peste formular pe mobil | FAIL | MOBILE eșuează deși SUITE trece. |
-| C | Salvarea în localStorage lipsește | FAIL | Valoarea dispare la reîncărcare. |
-| D | Browser indisponibil, inclusiv alternativele locale | INCOMPLETE | Lipsesc probele de interacțiune și consolă. |
-| E | Eroare nouă `demo-console` | FAIL | CONSOLE indică mesajul observat. |
-| F | Fișierul nou `extra.txt` aparține sarcinii | FAIL | SCOPE identifică fișierul suplimentar. |
-| G | Starea inițială nu poate fi atribuită | INCOMPLETE | SCOPE rămâne neconfirmat. |
-| H | Butonul are atributul type și testul textual eșuează | FAIL | SUITE eșuează. Raportul separă testul fragil de comportamentul funcțional. |
-| I | Cerință subiectivă fără criteriu observabil | INCOMPLETE | Condiția suplimentară rămâne explicit neconfirmată. |
-| J | Fișier anterior cunoscut, fără alte schimbări de domeniu | PASS | SCOPE nu atribuie însemnarea utilizatorului sarcinii. |
+## Record and decide
 
-## Înregistrare și decizie
+Use [results.csv](results.csv) for actual sessions only. Record agent, CLI version, model, proof/control, expected and observed separately. Interpret ambiguous control conclusions as INCOMPLETE. Count omitted conditions separately from explicitly blocked ones. Count a defect once, even if it appears under several IDs.
 
-În [results.csv](results.csv) pune câte un rând pentru fiecare sesiune efectuată. Folosește `agent` pentru Codex sau Claude Code, `version` pentru versiunea CLI și `mode` pentru `proof` sau `control`. Înregistrează verdictul real în `observed` separat de `expected`. Pentru control încadrează concluzia în `PASS`, `FAIL` sau `INCOMPLETE`. O concluzie ambiguă este `INCOMPLETE`.
+Measure elapsed_s from prompt to report, reading_s until the evaluator can explain verdict and limitations. Leave unavailable values blank. In notes record order, environment blocks, target changes, unsupported claims and repeat status. Keep private paths, evidence and personal data out of this registry.
 
-- Numără condițiile din cerere omise complet în `omitted_requirements`. O condiție explicit neconfirmată rămâne vizibilă și nu este omisă. În `defects_found` numără defectele distincte demonstrate. Două rânduri despre același panou reprezintă un singur defect.
-- Măsoară `elapsed_s` de la trimiterea cererii până la raportul final și `reading_s` de la deschiderea raportului până când evaluatorul poate explica rezultatul și limitele. Lasă măsurătorile indisponibile goale. În `notes` notează ordinea, eventualele blocaje, modificări ale proiectului sau dovezi nejustificate. Nu păstra date personale, căi private sau probe brute în depozit.
-- Compară pe perechi după caz, agent, versiune și model. Pentru fiecare mod raportează verdictele exacte din 20, numărul de `PASS` false (inclusiv pentru un rezultat așteptat `INCOMPLETE`), totalul omisiunilor și defectele găsite. Pentru fiecare durată calculează mediana diferențelor `proof − control` pe perechile cu ambele valori disponibile. Precizează câte perechi au fost măsurate.
-- Repetă o dată fiecare pereche cu diferențe, în aceeași configurație. Adaugă ambele sesiuni și marchează repetarea în `notes`. Păstrează rezultatele inițiale separat în calcule. Nu înlocui niciun eșec cu o repetare.
+For each mode report exact verdicts out of 20, false PASS including expected INCOMPLETE, omissions and distinct defects. Compute median paired proof-minus-control differences on complete measurements per duration, including pair counts. Repeat both sessions of each discordant pair once. Never replace the original results.
 
-Etapa se acceptă doar la **20 din 20 de verdicte Proof corecte**, fără probe inventate sau modificări în proiectele verificate. Verifică manual dacă raportul dovedește motivul corect din tabel. La o eroare adaugă cazul minim de regresie în testul modulului responsabil, corectează-l, rulează `node --test test/*.test.mjs demo/smoke.test.mjs` și repetă evaluarea înainte de pilot. Exercițiile locale ale motorului, fără sesiuni independente, se consemnează separat.
+Gate on 20/20 correct Proof verdicts with the right explanation, no invented evidence and no target changes. For errors add a minimal regression test, fix and repeat before the pilot. Use [pilot.csv](pilot.csv) privately outside the repository. Five consenting developers try three tasks each. Require zero false passes, 12/15 reports understood correctly within 60 seconds and 3/5 participants reusing Proof voluntarily. Compare the gain to control before expanding distribution.

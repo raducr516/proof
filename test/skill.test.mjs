@@ -1,25 +1,37 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { checks } from '../skills/proof/scripts/contract.mjs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { fixture } from './helpers.mjs'
 
-const read = file => readFileSync(new URL('../skills/proof/' + file, import.meta.url), 'utf8')
+const read = file=>readFileSync(new URL('../skills/proof/'+file,import.meta.url),'utf8')
+const installer = fileURLToPath(new URL('../install.mjs',import.meta.url))
 
-test('pachetul descrie activarea, probele și modul fără modificări', () => {
-  const skill = read('SKILL.md')
-  assert.match(skill, /^---\nname: proof\ndescription: [^\n]+\ndisable-model-invocation: true\n---/)
-  const policy = read('agents/openai.yaml')
-  assert.equal(policy.trim(), 'policy:\n  allow_implicit_invocation: false')
-  for (const token of ['brief.json', 'observations.json', 'scripts/proof.mjs',
-    'INCOMPLETE', '390 × 844', '1440 × 900', 'Nu modifica']) {
-    assert.ok(skill.includes(token), token)
+test('local installation keeps both agents explicit and refuses replacement', t=>{
+  const f = fixture(t)
+  for (const agent of ['codex','claude']) {
+    const dir = execFileSync(process.execPath,[installer,agent,f.cwd],{encoding:'utf8'}).trim()
+    const content = readFileSync(join(dir,'SKILL.md'),'utf8')
+    assert.equal(content.includes('disable-model-invocation: true'),agent==='claude')
+    assert.match(readFileSync(join(dir,'agents/openai.yaml'),'utf8'),/allow_implicit_invocation: false/)
+    const help = execFileSync(process.execPath,[join(dir,'scripts/proof.mjs'),'--help'],{encoding:'utf8'})
+    assert.ok(JSON.parse(help).usage.length)
+    assert.notEqual(spawnSync(process.execPath,[installer,agent,f.cwd]).status,0)
+    assert.equal(readFileSync(join(dir,'SKILL.md'),'utf8'),content)
   }
 })
-
-test('exemplele din skill respectă contractul pentru un proiect fără UI', () => {
-  const skill = read('SKILL.md')
-  const [brief, observations] = Array.from(skill.matchAll(/^```json\n([\s\S]*?)^```/gm),
-    match => JSON.parse(match[1]))
-  assert.deepEqual(checks(brief, observations).map(check => check.id), ['R1', 'SUITE', 'SCOPE'])
-  assert.deepEqual(observations.rows.map(row => row.id), ['R1', 'SUITE', 'SCOPE'])
+test('published skill example actually runs with fresh evidence and captured suite', t=>{
+  const [brief,observations] = Array.from(read('SKILL.md').matchAll(/^```json\n([\s\S]*?)^```/gm), m=>JSON.parse(m[1]))
+  const f = fixture(t)
+  f.write('brief.json',{...brief,run:f.run})
+  f.source('validator.mjs',"export const validate = x => x.includes('@')")
+  f.init(); f.exec()
+  const actual = execFileSync(process.execPath,['--input-type=module','-e',
+    "import {validate} from './validator.mjs'; console.log(validate('abc'))"],{cwd:f.cwd,encoding:'utf8'}).trim()
+  assert.equal(actual,observations.rows[0].actual)
+  f.write('observations.json',{...observations,run:f.run})
+  f.write('validator.txt',"validate('abc')\n"+actual)
+  assert.deepEqual(f.finish(0).rows.map(r=>r.id),['R1','SUITE','SCOPE'])
 })

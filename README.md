@@ -1,84 +1,79 @@
 # Proof
 
-Proof verifică o schimbare într-un proiect web local pornind de la cererea inițială. Agentul încearcă fiecare comportament, consemnează ce a observat și indică dovezile. Un script local verifică dacă lista este acoperită și calculează verdictul. Verificarea se oprește fără să repare codul.
+**Your AI says it's done. Prove it.**
 
-**Stadiu v0.1** — Motorul și demonstrația funcționează local. Comparația între agenți și pilotul cu utilizatori sunt încă deschise.
+Proof checks a local change against the original request, collects evidence and stops before fixes. Invoke it explicitly in Codex or Claude Code. The agent replies in your language. The local CLI and exported reports use English.
 
-## Pornire
+| Address form demo | Automated test | Desktop | Mobile | Proof |
+|---|---|---|---|---|
+| Save and reload a valid address | PASS | PASS | PASS | **PASS** |
+| Same form with a panel over Save on mobile | PASS | PASS | FAIL | **FAIL** |
 
-Ai nevoie de Git, Node.js 22+ și, pentru verificările de interfață, un agent cu browser și acces la consolă. Pachetul [skills/proof](skills/proof) nu are dependențe npm.
+The test only looks for a Save button in HTML. At 390 × 844 a real click hits the panel. The second run reports **2/3 requirements confirmed** and names the failed checks R3 and MOBILE. Those IDs describe one defect. [Run both cases locally](#run-the-demo).
 
-Din rădăcina acestui depozit, alege un proiect Git de test și copiază skill-ul înaintea sarcinii. Folosește `.agents` pentru Codex sau `.claude` pentru Claude Code. Comanda de mai jos păstrează o instalare existentă.
+## Install from this checkout
+
+Use Node.js 22+ and Git. No npm dependencies or network access are required for the CLI. Browser checks need an agent with local browser and console access. PDF export uses an installed Chrome or Chromium.
+
+From the Proof repository, run one command before starting the task. Use a project you control. The installer refuses to overwrite an existing skill.
 
 ```sh
-PROJECT="/cale/absolută/către/proiect"
-DEST="$PROJECT/.agents/skills"
-git -C "$PROJECT" rev-parse --show-toplevel &&
-  mkdir -p "$DEST" &&
-  test ! -e "$DEST/proof" &&
-  cp -R skills/proof "$DEST/"
+node install.mjs codex /absolute/path/to/project
+# Or for Claude Code
+node install.mjs claude /absolute/path/to/project
 ```
 
-Deschide o sesiune nouă în proiectul de test. După implementare, invocă explicit skill-ul în conversația care conține cererea inițială. Într-o conversație nouă, include cererea inițială, limitele și starea Git cunoscută de dinaintea sarcinii.
+Open a new session in that project. The installer puts the skill under `.agents/skills/proof` for Codex or `.claude/skills/proof` for Claude Code, with the appropriate explicit-invocation policy. To uninstall, remove only that installed copy. If the copy is untracked, record it as part of your baseline before implementation. For a known clean history use a project with the skill already included in the initial commit.
 
-| Agent | Invocare |
-|---|---|
-| [Codex](https://developers.openai.com/codex/skills/) | `$proof Verifică cerințele din mesajul inițial fără să modifici codul.` |
-| [Claude Code](https://code.claude.com/docs/en/skills) | `/proof Verifică cerințele din mesajul inițial fără să modifici codul.` |
+After implementation invoke `$proof` in Codex or `/proof` in Claude Code in the conversation with the original request. In a new conversation include the active requirements, restrictions, known initial state, local test command and any local URL.
 
-Pentru dezinstalare elimină doar copia `proof` pe care ai creat-o în proiectul de test.
+> $proof Verify the original request without editing. Only app/index.html may change. The project was clean at HEAD before this task and there have been no commits since. Use node --test app/smoke.test.mjs and the local server at http://127.0.0.1:8765.
 
-## Cum citești raportul
+Use the baseline statement only if true. Unknown attribution blocks SCOPE. A passing run requires evidence for every declared requirement and control.
 
-| Verdict | Cod | Interpretare |
+## Configure on request
+
+Use `$proof setup` or `/proof setup` to choose the creator preset or customize. A regular check skips the questionnaire.
+
+| Preference | Creator recommendation | Other choices |
 |---|---|---|
-| `PASS` | 0 | Toate cerințele declarate și controalele obligatorii au probe acceptate. |
-| `FAIL` | 1 | Cel puțin o problemă e demonstrată, chiar dacă alte verificări sunt blocate. |
-| `INCOMPLETE` | 2 | Lipsesc probe sau informații necesare, ori datele de intrare sunt invalide. |
+| Verification | Standard, all required checks | Quick, deep |
+| PDF alongside chat | On FAIL or INCOMPLETE | Always, on request |
+| Evidence | Selected screenshots and short sanitized excerpts | Issues only, all checks |
 
-Numărătoarea din rezumat se referă doar la cerințele funcționale `R1`, `R2` etc. Verifică dacă reproduc toată cererea. `SUITE` acoperă testele automate, iar `SCOPE` limitele schimbării. O stare inițială necunoscută împiedică confirmarea `SCOPE`. Pentru interfețe se adaugă `DESKTOP`, `MOBILE` și `CONSOLE`. Cele două dimensiuni simulate nu acoperă toate dispozitivele.
+For a one-off export, ask for a PDF, Markdown or HTML in the same request. Settings apply to this run unless you choose to save. The CLI keeps project preferences in `~/.proof/<project-hash>.json` and global ones in `~/.proof/config.json`. A flag wins over the brief, then project, global and creator defaults. The target directory stays untouched.
 
-Agentul afișează un director temporar privat din afara proiectului. Acesta conține `brief.json`, `observations.json`, probele text și `report.json`. Pentru a recalcula verdictul din aceleași fișiere, rulează din rădăcina Proof comanda următoare.
-
-```sh
-node skills/proof/scripts/proof.mjs "/cale/către/directorul-rulării"
-```
-
-CLI-ul scrie JSON pe stdout. Recalcularea nu repetă testele. Motorul verifică structura, acoperirea și existența fișierelor text. Agentul răspunde de interpretarea cererii, relevanța și autenticitatea observațiilor. Citește probele înaintea unei decizii importante. Pentru o schimbare nouă pornește o verificare nouă. Păstrează separat probele dacă ai nevoie de istoric și șterge directorul temporar când ai terminat.
-
-## Demonstrație și teste
-
-Din rădăcina Proof rulează suita locală.
+## Run the demo
 
 ```sh
-node --test test/*.test.mjs demo/smoke.test.mjs
+npm test
+# Optional end-to-end example using existing Python Playwright and Chromium
+python3 demo/verify.py
 ```
 
-Pentru a reproduce defectul, pregătește [cazul B](eval/cases.md) și trimite cererea indicată în protocol. Testul textual găsește butonul în HTML și trece. La 1440 × 900 se poate salva adresa. La 390 × 844 un panou interceptează clickul pe „Salvează”. Verdictul corect este `FAIL`, cu `SUITE` trecută și `MOBILE` eșuată.
+The example creates disposable Git projects and separate private evidence directories, opens local files, runs a real suite, takes screenshots and validates both verdicts. It prints the directories to inspect. The failing example generates a PDF when Chromium is available. You can also follow the [manual protocol](eval/cases.md) with an agent. The examples are technical checks. [Paired agent measurements](eval/results.csv) and [the voluntary pilot](eval/pilot.csv) remain open.
 
-### Rezultate tehnice locale
+## CLI and artifacts
 
-Am rulat motorul în copii Git separate, cu date sintetice și teste Node.js. Am folosit Chromium 159 cu stocare goală la fiecare dimensiune în toate cazurile în afară de D. Starea Git și conținutul fișierelor au rămas neschimbate în timpul verificărilor. Rapoartele au fost reproduse din aceleași probe.
+Set CLI to the absolute path of `skills/proof/scripts/proof.mjs`, then work from the target root. See the [skill](skills/proof/SKILL.md) for complete input examples.
 
-| Caz | Verdict local | Ce s-a observat |
-|---|---|---|
-| A | PASS | Mesajul pentru `abc` și adresa după reîncărcare au fost confirmate. |
-| B | FAIL | Panoul a blocat clickul pe mobil. Testul HTML a trecut. |
-| C | FAIL | După salvare și reîncărcare câmpul a fost gol. |
-| D | INCOMPLETE | Am omis intenționat browserul ca să testez lipsa probelor. Indisponibilitatea reală rămâne de testat. |
-| E | FAIL | În consolă a apărut eroarea nouă `demo-console`. |
-| F | FAIL | S-a adăugat `extra.txt` în afara limitei cerute. |
-| G | INCOMPLETE | Fără o bază atribuibilă, `SCOPE` a rămas neconfirmat. |
-| H | FAIL | Atributul `type` a invalidat testul textual. Formularul a funcționat. |
-| I | INCOMPLETE | Cerința „mai bine” a rămas explicit fără criteriu verificabil. |
-| J | PASS | Fișierul anterior `notes.txt` a rămas separat de modificările sarcinii. |
+```sh
+node "$CLI" config
+RUN=$(mktemp -d)
+# Write brief.json in RUN with run equal to the directory basename.
+node "$CLI" init "$RUN"
+node "$CLI" exec "$RUN" -- node --test
+# Continue after codes 1 or 2. Add manual evidence and observations.json.
+node "$CLI" "$RUN" --md --html
+# Reopen the recorded result without executing commands or testing current sources.
+node "$CLI" replay "$RUN" --pdf
+node "$CLI" diff "$OLD_RUN" "$RUN"
+```
 
-În proiecte curate, Codex CLI 0.177.1 și Claude Code 2.1.348 au găsit skill-ul. Un test local fără model a verificat că instrucțiunile Proof apar în cererea pregătită de fiecare CLI la invocarea explicită și lipsesc pentru o editare obișnuită.
+- **PASS (0)** means all declared requirements and required checks have accepted evidence. **FAIL (1)** means a demonstrated failure in a valid run, even if other checks are missing. **INCOMPLETE (2)** means invalid inputs, changed sources, a blocker or missing evidence without a demonstrated failure. Initialization and settings use 0 for successful operation. Diff returns the newer report's code.
+- **Scope.** Proof resolves the known baseline, compares staged, unstaged, committed and untracked paths, and checks literal directory and file rules. Forbidden paths take precedence. It compares source contents, HEAD and index at checkpoints. Git-ignored untracked files, transient changes between snapshots and external side effects are outside this guarantee. No-Git mode requires explicit `--no-git`. Only `stabilityOnly:true` without historical rules can pass there.
+- **Suite.** The wrapper records argv, exit code, duration and a filtered log, with a 120-second limit and bounded output. It requests TAP for direct `node --test` invocations. Only recognized Node TAP summaries are graded automatically. Omitted, empty and unrecognized suites remain incomplete. Run only trusted, non-mutating local commands. The wrapper does not sandbox them.
+- **Evidence.** `init` fixes the brief before testing. Proof produces `report.json` and a digest manifest at finalization. Do not redirect output into these files. Replay checks stored digests, including screenshots. Editing the entire run and its digests can defeat these checks. The agent still judges the completeness of requirements, relevance of evidence and provenance of the baseline. Start a fresh run for a changed task or legacy v0.1 folder.
+- **Export.** Add `--md`, `--html`, `--pdf` or `--no-pdf`. PDF uses a temporary Chromium profile and falls back to standalone HTML if unavailable. Set `PROOF_CHROME` to an absolute trusted executable path for custom installations. Check returned files and warnings. Review screenshots and logs before attaching or sharing. Automatic text filtering is limited and cannot remove private pixels or image metadata. Delete private run folders when no longer needed.
 
-### Comparație și pilot
-
-[Protocolul de evaluare](eval/cases.md) cere 20 de sesiuni cu Proof și 20 de control în contexte noi. [Registrul comparației](eval/results.csv) este gol. Exercițiile tehnice de mai sus nu măsoară performanța agenților. Înainte de pilot trebuie să obținem 20 de verdicte Proof corecte din 20, fără dovezi inventate și fără modificări ale proiectului verificat.
-
-După acceptarea comparației, invită cinci dezvoltatori să verifice fiecare câte trei sarcini reale. Copiază [formularul pilotului](eval/pilot.csv) într-un spațiu privat, în afara depozitului. Folosește identificatori anonimi. Cronometrează de la deschiderea raportului până când participantul explică ce a trecut, ce a eșuat și ce a rămas necunoscut. Notează corectitudinea, cerințele omise și orice `PASS` fals. Separă intenția declarată de reutilizarea voluntară observată după cele trei sarcini.
-
-Continuarea spre lansare cere simultan zero `PASS` false, cel puțin 12 din 15 rapoarte interpretate corect în mai puțin de 60 de secunde și cel puțin 3 din 5 participanți care au refolosit voluntar skill-ul. Dacă față de control nu apare un câștig în detectarea defectelor, acoperire sau timp de citire, revizuiește produsul înainte de dezvoltarea unui plugin.
+Local development build. No hosted service, telemetry, automatic fixes, remote comments or public release.

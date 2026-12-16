@@ -1,0 +1,11 @@
+{
+  "name": "proof-local-verification",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Check completed work against the original request with fresh local evidence.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "proof": "skills/proof/scripts/proof.mjs" },
+  "scripts": { "test": "node --test test/*.test.mjs demo/smoke.test.mjs" },
+  "files": ["skills/proof", "install.mjs"]
+}
