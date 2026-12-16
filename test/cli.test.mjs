@@ -1,98 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { existsSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { execFileSync } from 'node:child_process'
+import { fixture } from './helpers.mjs'
 
-const cli = fileURLToPath(new URL('../skills/proof/scripts/proof.mjs', import.meta.url))
-
-function check(args, code, status, cwd) {
-  const p = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', timeout: 5000 })
-  assert.ifError(p.error)
-  assert.equal(p.status, code, p.stderr)
-  assert.equal(p.stderr, '')
-  assert.equal(JSON.parse(p.stdout).status, status)
-  return p.stdout
-}
-
-function fixture(t) {
-  const dir = mkdtempSync(join(tmpdir(), 'proof-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const run = basename(dir)
-  const write = (file, data) => writeFileSync(join(dir, file), JSON.stringify(data))
-  const brief = { run, ui: false, base: 'abc', scope: 'demo',
-    requirements: [{ id: 'R1', quote: 'Salvează', expect: 'Persistă' }] }
-  const rows = ['R1', 'SUITE', 'SCOPE'].map(id => ({
-    id, status: 'PASS', action: 'test', actual: 'ok', file: 'log.txt', exitCode: 0
-  }))
-  return { dir, run, write, brief, rows }
-}
-
-test('CLI furnizează JSON pentru toate cele trei verdicte', t => {
-  const { dir, run, write, brief, rows } = fixture(t)
-  check([dir], 2, 'INCOMPLETE')
-  write('brief.json', brief)
-  write('observations.json', { run, rows })
-  check([dir], 2, 'INCOMPLETE')
-  writeFileSync(join(dir, 'log.txt'), 'test')
-  check([dir], 0, 'PASS')
-  rows[0].status = 'FAIL'
-  write('observations.json', { run, rows })
-  check([dir], 1, 'FAIL')
-  writeFileSync(join(dir, 'observations.json'), '{')
-  check([dir], 2, 'INCOMPLETE')
-})
-
-function invalid(args, reason) {
-  const report = JSON.parse(check(args, 2, 'INCOMPLETE'))
-  assert.deepEqual(report.rows, [])
-  assert.match(report.reason, reason)
-}
-
-test('CLI explică argumentele greșite, structurile invalide și rulările amestecate', t => {
-  const { dir, run, write, brief, rows } = fixture(t)
-  for (const args of [[], [''], [dir, dir]]) invalid(args, /Director de rulare/)
-  write('brief.json', null)
-  invalid([dir], /brief.json|Structură/)
-  write('brief.json', { ...brief, run: 'other' })
-  write('observations.json', { run: 'other', rows })
-  invalid([dir], /altei rulări/)
-  write('brief.json', brief)
-  invalid([dir], /identificator/)
-  write('observations.json', { run, rows: [null] })
-  invalid([dir], /Observație/)
-})
-
-test('CLI refuză linkuri, UTF-8 invalid și FIFO', t => {
-  const { dir, run, write, brief, rows } = fixture(t)
-  write('brief.json', brief)
-  write('source.json', { run, rows })
-  const path = join(dir, 'observations.json')
-  symlinkSync('source.json', path)
-  invalid([dir], /observations.json/)
-  rmSync(path)
-  const bytes = Buffer.from(JSON.stringify({ run, rows }))
-  bytes[bytes.indexOf('ok')] = 255
-  writeFileSync(path, bytes)
-  invalid([dir], /observations.json/)
-  if (process.platform !== 'win32') {
-    rmSync(path)
-    execFileSync('mkfifo', [path])
-    invalid([dir], /observations.json/)
+test('all verdicts are JSON, immutable replay checks source evidence and report', t => {
+  for (const [status,code] of [['PASS',0],['FAIL',1],['INCOMPLETE',2]]) {
+    const f = fixture(t)
+    f.init(); f.exec(); f.observe([{...f.r,status}])
+    const result = f.finish(code)
+    assert.equal(result.status,status)
+    assert.deepEqual(result,f.call(code,'replay',f.dir))
+    f.write('save.txt','changed')
+    assert.match(f.call(2,'replay',f.dir).reason,/changed/)
   }
 })
-
-test('CLI emite același JSON din alt director și tratează comenzile ca text', t => {
-  const { dir, run, write, brief, rows } = fixture(t)
-  const marker = join(dir, 'executed')
-  rows[1].action = 'touch "' + marker + '"'
-  write('brief.json', brief)
-  write('observations.json', { run, rows })
-  writeFileSync(join(dir, 'log.txt'), rows[1].action)
-  const output = check([dir], 0, 'PASS')
-  assert.equal(check(['.'], 0, 'PASS', dir), output)
-  assert.equal(JSON.parse(output).rows[1].action, rows[1].action)
-  assert.equal(existsSync(marker), false)
+test('uninitialized runs, bad arguments, unknown rows and mixed inputs are rejected', t => {
+  const f = fixture(t)
+  for (const args of [[],[''],[f.dir,f.dir],[f.dir,'--pdf','--no-pdf']])
+    assert.deepEqual(f.call(2,...args).rows,[])
+  assert.match(f.finish(2).reason,/init/)
+  f.write('brief.json',null)
+  f.call(2,'init',f.dir)
+  f.write('brief.json',{...f.b,run:'wrong'})
+  f.call(2,'init',f.dir)
+  f.write('brief.json',f.b)
+  f.init()
+  f.write('brief.json',{...f.b,scope:'changed'})
+  assert.match(f.finish(2).reason,/changed/)
+  for (const rows of [[null],[f.r,f.r],[{id:'SUITE'}],[{id:'SCOPE'}]]) {
+    const g = fixture(t)
+    g.init(); g.observe(rows)
+    assert.match(g.finish(2).reason,/Observation|generated/)
+  }
+})
+test('refuse symlinks, invalid UTF-8, FIFO, malformed JSON and runs inside the project', t => {
+  const f = fixture(t)
+  f.init()
+  const path = join(f.dir,'observations.json')
+  symlinkSync('brief.json',path)
+  f.finish(2)
+  rmSync(path)
+  f.write('observations.json',Buffer.from([255]))
+  f.finish(2)
+  f.write('observations.json','{')
+  f.finish(2)
+  if (process.platform !== 'win32') {
+    rmSync(path)
+    execFileSync('mkfifo',[path])
+    f.finish(2)
+  }
+  const inside = mkdtempSync(join(f.cwd,'private-'))
+  writeFileSync(join(inside,'brief.json'),JSON.stringify({...f.b,run:basename(inside)}))
+  assert.match(f.call(2,'init',inside).reason,/outside/)
+})
+test('evidence is inert data, not a command, and Markdown export does not alter report', t => {
+  const f = fixture(t)
+  const marker = join(f.dir,'executed')
+  const action = 'touch "'+marker+'"'
+  f.init(); f.exec(); f.observe([{...f.r,action}]); f.write('save.txt',action+' saved')
+  const result = f.finish(0,'--md','--html')
+  assert.deepEqual(result.files,['report.md','report.html'])
+  assert.equal(f.call(0,'replay',f.dir).rows[0].action,action)
+  assert.equal(existsSync(marker),false)
+  f.write('report.json',{})
+  assert.match(f.call(2,'replay',f.dir).reason,/changed/)
+})
+test('diff only calls a fix when criteria are unchanged', t => {
+  const f = fixture(t), g = fixture(t)
+  f.init(); f.exec(); f.observe([{...f.r,status:'FAIL'}]); f.finish(1)
+  g.init(); g.exec(); g.observe(); g.finish(0)
+  assert.equal(g.call(0,'diff',f.dir,g.dir).changes[0].change,'FAIL → PASS')
+  const h = fixture(t,{patch:{requirements:[{id:'R1',quote:'Delete',expect:'deleted'}]}})
+  h.init(); h.observe([]); h.finish(2)
+  assert.equal(g.call(2,'diff',f.dir,h.dir).changes[0].change,'criteria changed')
 })

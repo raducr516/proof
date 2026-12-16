@@ -1,23 +1,57 @@
-import { basename, join, resolve } from 'node:path'
-import { evaluate, readTextFile } from './verdict.mjs'
+#!/usr/bin/env node
+import { config } from './config.mjs'
+import { compare, directory, execute, finish, init, replay } from './run.mjs'
 
-let report
-try {
-  if (process.argv.length !== 3 || !process.argv[2]) throw Error('Director de rulare necesar')
-  const dir = resolve(process.argv[2])
-  const read = name => {
+function flags(args, allowed) {
+  if (args.some(arg=>!allowed.includes(arg)) || (args.includes('--pdf') && args.includes('--no-pdf')))
+    throw Error('Invalid arguments. Use --help for usage.')
+  return new Set(args)
+}
+
+async function main([command,...args]) {
+  if (command==='--help') return {usage:[
+    'proof config [global|project level=standard pdf=issues evidence=selected]',
+    'proof init RUN [--no-git]', 'proof exec RUN -- command [args]',
+    'proof [replay] RUN [--md] [--html] [--pdf|--no-pdf]', 'proof diff BEFORE AFTER'
+  ]}
+  if (command==='config') return config(args)
+  if (command==='diff') {
+    if (args.length!==2) throw Error('Expected diff BEFORE AFTER')
+    return compare(...args.map(path=>replay(directory(path))))
+  }
+  if (command==='init') {
+    const dir = directory(args.shift())
+    return init(dir,flags(args,['--no-git']).has('--no-git'))
+  }
+  if (command==='exec') {
+    const dir = directory(args.shift())
+    if (args.shift()!=='--') throw Error('Expected exec RUN -- command [args]')
+    return execute(dir,args)
+  }
+  const saved = command==='replay'
+  const dir = directory(saved ? args.shift() : command)
+  const options = flags(args,['--md','--html','--pdf','--no-pdf'])
+  const report = saved ? replay(dir) : finish(dir)
+  const {pdf:policy,evidence} = report.settings
+  const pdf = options.has('--pdf') || (!saved && !options.has('--no-pdf') &&
+    (policy==='always' || (policy==='issues' && report.status!=='PASS')))
+  const md = options.has('--md'), html = options.has('--html')
+  if (pdf || md || html) {
     try {
-      return JSON.parse(readTextFile(join(dir, name)))
-    } catch {
-      throw Error('Fișier absent, ilizibil sau JSON invalid în ' + name)
+      const { writeReports } = await import('./reports.mjs')
+      return {...report,...await writeReports(report,dir,{md,html,pdf,evidence})}
+    } catch (error) {
+      return {...report,files:[],warnings:['Export unavailable: '+error.message]}
     }
   }
-  const brief = read('brief.json')
-  if (!brief || typeof brief.run !== 'string') throw Error('Structură invalidă în brief.json')
-  if (brief.run !== basename(dir)) throw Error('Directorul aparține altei rulări')
-  report = evaluate(brief, read('observations.json'), dir)
-} catch (error) {
-  report = { status: 'INCOMPLETE', reason: error.message, rows: [] }
+  return report
 }
-console.log(JSON.stringify(report, null, 2))
-process.exitCode = { PASS: 0, FAIL: 1, INCOMPLETE: 2 }[report.status]
+
+try {
+  const result = await main(process.argv.slice(2))
+  console.log(JSON.stringify(result,null,2))
+  process.exitCode = {PASS:0,FAIL:1,INCOMPLETE:2}[result.status] ?? 0
+} catch (error) {
+  console.log(JSON.stringify({status:'INCOMPLETE',reason:error.message,rows:[]},null,2))
+  process.exitCode = 2
+}

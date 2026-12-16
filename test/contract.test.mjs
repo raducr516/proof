@@ -32,30 +32,40 @@ test('păstrează formularea cerințelor și a limitelor', () => {
   const input = { ...b, base: 'abc', requirements: [r, second] }
   assert.deepEqual(checks(input, { ...o, rows: [{ id: 'MOBILE' }] }), [
     r, second,
-    { id: 'SUITE', quote: '', expect: 'Testele relevante trec' },
-    { id: 'SCOPE', quote: b.scope, expect: 'Schimbările respectă limitele cererii' },
-    { id: 'DESKTOP', quote: '', expect: 'Flux utilizabil la 1440 × 900' },
-    { id: 'MOBILE', quote: '', expect: 'Flux utilizabil la 390 × 844' },
-    { id: 'CONSOLE', quote: '', expect: 'Fără erori noi de consolă în fluxul testat' }
+    { id: 'SUITE', quote: '', expect: 'Relevant tests pass' },
+    { id: 'SCOPE', quote: b.scope, expect: 'Changes stay within the requested scope' },
+    { id: 'DESKTOP', quote: '', expect: 'Usable flow at 1440 × 900' },
+    { id: 'MOBILE', quote: '', expect: 'Usable flow at 390 × 844' },
+    { id: 'CONSOLE', quote: '', expect: 'No new console errors in the tested flow' }
   ])
 })
 
 test('explică erorile structurale inclusiv pentru intrări null', () => {
   for (const invalid of [null, undefined, [], 42, '']) {
-    assert.throws(() => checks(invalid, o), /Structură/)
-    assert.throws(() => checks(b, invalid), /Structură/)
-    assert.throws(() => checks({ ...b, requirements: [invalid] }, o), /Cerință/)
-    assert.throws(() => checks(b, { ...o, rows: [invalid] }), /Observație/)
+    assert.throws(() => checks(invalid, o), /structure/)
+    assert.throws(() => checks(b, invalid), /structure/)
+    assert.throws(() => checks({ ...b, requirements: [invalid] }, o), /Requirement/)
+    assert.throws(() => checks(b, { ...o, rows: [invalid] }), /Observation/)
   }
   for (const patch of [{ scope: ' ' }, { base: undefined }, { requirements: {} }]) {
-    assert.throws(() => checks({ ...b, ...patch }, o), /Structură/)
+    assert.throws(() => checks({ ...b, ...patch }, o), /structure/)
   }
-  assert.throws(() => checks(b, { ...o, rows: {} }), /Structură/)
+  assert.throws(() => checks(b, { ...o, rows: {} }), /structure/)
 })
 
 test('respinge ID-uri rezervate, incorecte sau în afara verificărilor active', () => {
   for (const id of ['R0', 'R01', 'R-1', 'R1 ', 'SCOPE', ['R1']]) {
-    assert.throws(() => checks({ ...b, requirements: [{ ...r, id }] }, o), /Cerință/)
+    assert.throws(() => checks({ ...b, requirements: [{ ...r, id }] }, o), /Requirement/)
   }
-  assert.throws(() => checks({ ...b, ui: false }, { ...o, rows: [{ id: 'MOBILE' }] }), /Observație/)
+  assert.throws(() => checks({ ...b, ui: false }, { ...o, rows: [{ id: 'MOBILE' }] }), /Observation/)
+})
+
+test('profile controls cannot suppress UI checks, paths are literal', () => {
+  for (const [profile,control] of [['api','HTTP'],['cli','EXIT'],['lib','BOUNDARY']]) {
+    assert.throws(()=>checks({...b,profile},o))
+    assert.ok(checks({...b,ui:false,profile},o).some(r=>r.id===control))
+  }
+  assert.deepEqual(checks({...b,level:'deep'},o).slice(-2).map(r=>r.id),['NETWORK','OVERFLOW'])
+  for (const rule of ['','../app','/tmp','*','src/','a//b','./file'])
+    assert.throws(()=>checks({...b,allowedPaths:[rule]},o))
 })

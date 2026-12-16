@@ -1,0 +1,113 @@
+import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { bytes, create, digest, read } from './files.mjs'
+import { outside, snapshot, scope, stable } from './state.mjs'
+import { checks } from './contract.mjs'
+import { capture } from './capture.mjs'
+import { evaluate, verifyArtifacts } from './verdict.mjs'
+import { config } from './config.mjs'
+
+const present = (dir,name) => existsSync(join(dir,name))
+const hash = (dir,name) => digest(bytes(join(dir,name)))
+
+export function directory(input) {
+  if (!input) throw Error('Run directory required')
+  const path = resolve(input)
+  const stat = lstatSync(path)
+  if (!stat.isDirectory() || (process.platform !== 'win32' && ((stat.mode & 0o077) || stat.uid !== process.getuid())))
+    throw Error('Use a private run directory (mktemp -d), not a link')
+  return realpathSync(path)
+}
+
+export function init(dir,noGit) {
+  if (!outside('.',dir) || readdirSync(dir).some(f=> f !== 'brief.json'))
+    throw Error('Use a fresh private directory outside the project containing only brief.json')
+  const b = read(dir,'brief.json')
+  if (b?.run !== basename(dir)) throw Error('Run name must match directory')
+  const settings = config([],Object.fromEntries(['level','pdf','evidence'].filter(k=>k in b).map(k=>[k,b[k]])))
+  const controls = checks({...b,level:settings.level},{run:b.run,rows:[]}).map(c=>c.id)
+  const state = snapshot(noGit)
+  const initial = {run:b.run,version:2,startedAt:new Date().toISOString(),
+    brief:hash(dir,'brief.json'),settings,state,scope:scope(b,state)}
+  create(dir,'start.sha256',create(dir,'start.json',initial))
+  return {run:b.run,settings,controls}
+}
+
+function current(dir) {
+  if (!present(dir,'start.json')) throw Error('Uninitialized or legacy run. Start a fresh run with init.')
+  if (bytes(join(dir,'start.sha256')).toString()!==hash(dir,'start.json'))
+    throw Error('Initial record changed')
+  const start = read(dir,'start.json')
+  if (start.version!==2 || start.run!==basename(dir) || start.brief!==hash(dir,'brief.json'))
+    throw Error('Run or brief changed. Start again with init.')
+  if (present(dir,'report.json')) throw Error('Run already closed. Use replay or a new directory.')
+  if (!outside('.',dir)) throw Error('Run directory inside project')
+  stable(start.state)
+  return start
+}
+
+export function execute(dir,argv) {
+  const start = current(dir)
+  if (present(dir,'suite.json') || present(dir,'suite.log')) throw Error('Suite already captured')
+  const suite = capture(dir,argv)
+  const receipt = create(dir,'suite.json',{run:start.run,start:hash(dir,'start.json'),suite})
+  create(dir,'suite.sha256',receipt)
+  return suite
+}
+
+const inputs = ['start.json','start.sha256','brief.json','observations.json','suite.json','suite.sha256']
+function fingerprint(dir) {
+  return Object.fromEntries(inputs.map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
+}
+
+export function finish(dir) {
+  const start = current(dir)
+  const source = fingerprint(dir)
+  const b = read(dir,'brief.json')
+  const o = source['observations.json'] ? read(dir,'observations.json') : {run:b.run,rows:[]}
+  const controls = []
+  if (source['suite.json'] || source['suite.sha256'] || present(dir,'suite.log')) {
+    if (bytes(join(dir,'suite.sha256')).toString() !== source['suite.json'])
+      throw Error('Suite record changed')
+    const record = read(dir,'suite.json')
+    if (record.run!==b.run || record.start!==source['start.json'] || record.suite?.id!=='SUITE')
+      throw Error('Mismatched suite capture')
+    controls.push(record.suite)
+  }
+  const file = 'scope.log'
+  const sha256 = create(dir,file,start.scope.action+'\n'+start.scope.actual+'\n')
+  controls.push({...start.scope,file,sha256})
+  const report = evaluate({...b,level:start.settings.level},o,dir,controls)
+  report.settings = start.settings
+  report.startedAt = start.startedAt
+  report.finishedAt = new Date().toISOString()
+  verifyArtifacts(report,dir)
+  stable(start.state)
+  const saved = create(dir,'report.json',report)
+  create(dir,'manifest.json',{source,saved})
+  return report
+}
+
+export function replay(dir) {
+  const manifest = read(dir,'manifest.json')
+  if (manifest.saved!==hash(dir,'report.json') ||
+      JSON.stringify(fingerprint(dir))!==JSON.stringify(manifest.source))
+    throw Error('Run inputs or report changed since finalization')
+  const report = read(dir,'report.json')
+  if (report.run!==basename(dir)) throw Error('Wrong run directory')
+  verifyArtifacts(report,dir)
+  return report
+}
+
+export function compare(before,after) {
+  const a = new Map(before.rows.map(r=>[r.id,r]))
+  const b = new Map(after.rows.map(r=>[r.id,r]))
+  return {before:before.run,after:after.run,status:after.status,
+    changes:[...new Set([...a.keys(),...b.keys()])].map(id=>{
+      const x = a.get(id), y = b.get(id)
+      const change = !x ? 'added' : !y ? 'removed'
+        : x.quote!==y.quote || x.expect!==y.expect ? 'criteria changed'
+        : x.status===y.status ? 'unchanged' : x.status+' → '+y.status
+      return {id,change}
+    })}
+}
