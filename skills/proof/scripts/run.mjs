@@ -1,8 +1,8 @@
-import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { bytes, create, digest, read } from './files.mjs'
 import { outside, snapshot, scope, stable } from './state.mjs'
-import { checks } from './contract.mjs'
+import { checks, text } from './contract.mjs'
 import { capture } from './capture.mjs'
 import { evaluate, verifyArtifacts } from './verdict.mjs'
 import { config } from './config.mjs'
@@ -60,11 +60,37 @@ function fingerprint(dir) {
   return Object.fromEntries(inputs.map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
 }
 
+// Rows may carry direct output inline. Proof writes the evidence file itself,
+// so the action and actual lines always match the row. The run is still open,
+// so a repaired row simply rewrites its own file.
+function inline(dir, rows) {
+  const repair = [], seen = new Map()
+  const out = rows.map(row => {
+    if (typeof row?.file === 'string' && row.file.startsWith('proof-'))
+      return repair.push({id:row.id,problem:'File names starting with proof- are reserved for inline output'}), row
+    if (row?.output === undefined) return row
+    const {output,...rest} = row
+    if (!text(output)) return repair.push({id:row.id,problem:'Inline output is empty'}), rest
+    if (rest.file !== undefined) return repair.push({id:row.id,problem:'Use either output or file, not both'}), rest
+    if (seen.has(output))
+      return repair.push({id:row.id,problem:'The same output is attached to more than one check ('+seen.get(output)+')'}), rest
+    seen.set(output,row.id)
+    const file = 'proof-'+row.id+'.txt'
+    if (!/^[A-Z0-9]+$/.test(row.id)) return repair.push({id:row.id,problem:'Invalid row ID for inline output'}), rest
+    if (present(dir,file)) unlinkSync(join(dir,file))
+    create(dir,file,`action: ${rest.action ?? ''}\nactual: ${rest.actual ?? ''}\n\n${output.replace(/\n?$/,'\n')}`)
+    return {...rest,file}
+  })
+  return {rows:out,repair}
+}
+
 export function finish(dir) {
   const start = current(dir)
   const source = fingerprint(dir)
   const b = read(dir,'brief.json')
-  const o = source['observations.json'] ? read(dir,'observations.json') : {run:b.run,rows:[]}
+  const raw = source['observations.json'] ? read(dir,'observations.json') : {run:b.run,rows:[]}
+  const written = Array.isArray(raw?.rows) ? inline(dir,raw.rows) : {rows:raw?.rows,repair:[]}
+  const o = {...raw,rows:written.rows}
   const controls = []
   if (source['suite.json'] || source['suite.sha256'] || present(dir,'suite.log')) {
     if (bytes(join(dir,'suite.sha256')).toString() !== source['suite.json'])
@@ -75,7 +101,9 @@ export function finish(dir) {
     controls.push(record.suite)
   }
   const draft = evaluate({...b,level:start.settings.level},o,dir,controls)
-  const repair = draft.rows.filter(r=>r.repair).map(r=>({id:r.id,problem:r.actual}))
+  const flagged = new Set(written.repair.map(r=>r.id))
+  const repair = [...written.repair,
+    ...draft.rows.filter(r=>r.repair && !flagged.has(r.id)).map(r=>({id:r.id,problem:r.actual}))]
   if (repair.length) return {run:b.run,status:'INCOMPLETE',sealed:false,
     reason:'Evidence needs repair. The run is still open: fix only the named evidence from output already captured, then run the same command again. Do not retest.',
     repair,rows:[]}

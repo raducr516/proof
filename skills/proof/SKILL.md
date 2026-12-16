@@ -38,14 +38,14 @@ Create only `brief.json` in this private directory outside the project. Replace 
 - A one-run `level` in the brief overrides saved preferences. Standard covers all required checks. Quick prioritizes critical flows, leaving missing checks INCOMPLETE. Deep adds boundary and regression probes, including network and overflow on web. Keep exploratory findings separate unless they contradict an active criterion.
 
 ```sh
-node "$CLI" init "$RUN"
+node "$CLI" init "$RUN" -- node --test
 ```
 
-Read the returned controls. If initialization fails, fix the run inputs in a fresh directory, never the project. Do not edit the brief after initialization.
+Append the relevant test command after `--` so the suite is captured in the same call, or omit it and use `exec` below. Read the returned controls and suite. If initialization fails, fix the run inputs in a fresh directory, never the project. Do not edit the brief after initialization.
 
 ## 2. Collect fresh evidence
 
-Run the actual relevant suite once through the wrapper, using an argument vector without shell operators. Example for a Node project:
+Run the actual relevant suite once through the wrapper, using an argument vector without shell operators, either appended to init or separately:
 
 ```sh
 node "$CLI" exec "$RUN" -- node --test
@@ -57,19 +57,19 @@ Probe each requirement directly. A passing test suite alone is insufficient. Ver
 
 When a behavior must work in multiple contexts, state them in the brief and cover every one before marking it PASS. Split by context when outcomes can differ. If a prerequisite fails, mark that failure once and leave dependent behavior INCOMPLETE in the blocked context. For example, a covered Save button fails MOBILE. Persistence on that device is untested until a save succeeds. Preserve the desktop result separately. Count one underlying defect even when multiple rows refer to it.
 
-- **DESKTOP, MOBILE, CONSOLE** — Start listening for console and page errors before navigation. Exercise real controls in separate clean contexts at 1440 × 900 and 390 × 844. These are simulated viewports. No forced clicks or programmatic bypasses. Verify persistence after reload for save flows. Record new errors, distinguishing pre-existing ones. Collect relevant screenshots if safe.
+- **DESKTOP, MOBILE, CONSOLE** — Start listening for console and page errors before navigation. Exercise real controls in separate clean contexts at 1440 × 900 and 390 × 844. These are simulated viewports. No forced clicks or programmatic bypasses. Verify persistence after reload for save flows. Record new errors, distinguishing pre-existing ones. Screenshots are optional at standard level. Capture one only for a visible defect or when the evidence setting needs it. With synthetic data on a local app, do not open screenshots just to review them.
 - **NETWORK, OVERFLOW** — For deep web checks, inspect unexpected new HTTP 4xx/5xx failures and test horizontal overflow on mobile. Exclude expected negative-test responses.
 - **HTTP, EXIT, BOUNDARY** — For the selected API, CLI or library profile, test valid and invalid inputs through the public interface and capture the actual response, exit status or boundary behavior.
 
-Save a distinct UTF-8 .txt or .log per check inside RUN. Begin it with the lines `action: <action>` and `actual: <actual>`, copied character for character from its observation row, then add the direct output. Generate each row and its file from the same values, for example in one small script, so they cannot drift. Simple ASCII filenames using letters, digits, underscores or hyphens. No links or subdirectories. Keep each text file under 4 MiB. Attach a static PNG/WebP up to 8 MiB as `screenshot` or use it as `file` for a directly visible result. Review and remove secrets, private paths and personal data before writing anything, including screenshots. If safe evidence is unavailable, mark the check INCOMPLETE with a concrete reason. Do not reuse stale files. Attach each file only once. If several checks refer to the same screenshot, put it on the viewport control and use separate direct observations for the other checks. Duplicating the same bytes under different names invalidates the affected claims.
+Put the direct output of each check in its row's `output` field. Proof writes it to `proof-<ID>.txt` with the action and actual lines, and a different output is required per check. Use `file` instead only for output already saved in RUN: a distinct UTF-8 .txt or .log that begins with the lines `action: <action>` and `actual: <actual>`, copied character for character from the row. Simple ASCII filenames using letters, digits, underscores or hyphens. No links or subdirectories. Keep each text file under 4 MiB. Attach a static PNG/WebP up to 8 MiB as `screenshot` or use it as `file` for a directly visible result. Review and remove secrets, private paths and personal data before writing anything, including screenshots. If safe evidence is unavailable, mark the check INCOMPLETE with a concrete reason. Do not reuse stale files. Attach each file only once. If several checks refer to the same screenshot, put it on the viewport control and use separate direct observations for the other checks. Duplicating the same bytes under different names invalidates the affected claims.
 
-Write `observations.json` with the same run and a row for each manual check. Example for the brief above. `validator.txt` starts with `action: validate('abc')` and `actual: false`.
+Write `observations.json` with the same run and a row for each manual check. Example for the brief above:
 
 ```json
 {
   "run":"proof-example",
   "rows":[
-    {"id":"R1","status":"PASS","action":"validate('abc')","actual":"false","file":"validator.txt"}
+    {"id":"R1","status":"PASS","action":"validate('abc')","actual":"false","output":"> validate('abc')\nfalse"}
   ]
 }
 ```

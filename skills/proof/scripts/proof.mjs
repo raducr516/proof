@@ -11,7 +11,7 @@ function flags(args, allowed) {
 async function main([command,...args]) {
   if (command==='--help') return {usage:[
     'proof config [global|project level=standard pdf=issues evidence=selected]',
-    'proof init RUN [--no-git]', 'proof exec RUN -- command [args]',
+    'proof init RUN [--no-git] [-- test command [args]]', 'proof exec RUN -- command [args]',
     'proof [replay] RUN [--md] [--html] [--pdf|--no-pdf]', 'proof diff BEFORE AFTER'
   ]}
   if (command==='config') return config(args)
@@ -21,7 +21,12 @@ async function main([command,...args]) {
   }
   if (command==='init') {
     const dir = directory(args.shift())
-    return init(dir,flags(args,['--no-git']).has('--no-git'))
+    const split = args.indexOf('--')
+    const argv = split < 0 ? [] : args.splice(split).slice(1)
+    const started = init(dir,flags(args,['--no-git']).has('--no-git'))
+    if (split < 0) return started
+    const suite = execute(dir,argv)
+    return {...started,suite,status:suite.status}
   }
   if (command==='exec') {
     const dir = directory(args.shift())
