@@ -64,6 +64,20 @@ test('reports neutralize untrusted text, summarize controls and redact local dat
   assert.ok(read('md').split('\n').filter(line => line.startsWith('|')).every(line => line.split('|').length === 6))
 })
 
+test('database credentials and quoted private paths stay out of HTML and Markdown', async t => {
+  const { dir, read, write } = fixture(t)
+  const log = 'postgres://alice:hunter2@localhost/app\nopen "/Users/alice/Client Name/contracts"'
+  write('db.log', log)
+  const rows = [{ id: 'R1', status: 'FAIL', file: 'db.log', sha256: hash(log),
+    action: "read '/home/bob/Project Name/notes' then retry", actual: 'mongodb+srv://bob:badpass@db.local' }]
+  await writeReports({ run: 'r', status: 'FAIL', rows }, dir, { md: true, html: true })
+  for (const ext of ['md', 'html']) {
+    assert.doesNotMatch(read(ext), /alice|hunter2|bob|badpass|Name|contracts|notes/)
+    assert.match(read(ext), /then retry/)
+    assert.match(read(ext), /localhost/)
+  }
+})
+
 test('evidence modes include only verified files, including direct screenshots', async t => {
   const { dir, write, read } = fixture(t)
   write('desktop.png', png)
@@ -111,6 +125,24 @@ test('PDF failure falls back to private HTML without executing a report command 
   assert.deepEqual(failed.files, ['report.html'])
   assert.ok(failed.warnings.length)
   assert.equal(existsSync(join(dir, 'report.pdf')), false)
+})
+
+test('plausible PDF markers without a valid xref target or page still trigger HTML fallback', async t => {
+  const { dir } = fixture(t)
+  const browser = join(dir, 'fake-browser')
+  const prefix = '%PDF-1.7\n1 0 obj\n<</Type /Pages>>\nendobj\n'
+  const table = 'xref\n0 2\n0000000000 65535 f \n0000000009 00000 n \ntrailer\n<</Size 2 /Root 1 0 R>>\n'
+  for (const pdf of [
+    '%PDF-1.7\n/Type /Pages\nstartxref\n0\n%%EOF',
+    prefix.replace('/Pages', '/Page') + table + 'startxref\n4\n%%EOF',
+    prefix + table + 'startxref\n' + prefix.length + '\n%%EOF'
+  ]) {
+    writeFileSync(browser, "#!/bin/sh\ncat > report.pdf <<'PDF'\n" + pdf + '\nPDF\n', { mode: 0o700 })
+    const result = await writeReports({ run: 'r', status: 'PASS', rows: [] }, dir, { pdf: true, browser })
+    assert.deepEqual(result.files, ['report.html'])
+    assert.match(result.warnings.join(' '), /valid PDF/)
+    assert.equal(existsSync(join(dir, 'report.pdf')), false)
+  }
 })
 
 test('PROOF_CHROME overrides detection, even when missing', async t => {

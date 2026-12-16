@@ -96,20 +96,22 @@ export function validImage(dir, name) {
   }
 }
 
-function clean(value) {
+export function clean(value) {
   return stripVTControlCharacters(String(value ?? ''))
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/g, '[redacted]')
     .replace(/\b(?:authorization|cookie|set-cookie)["']?\s*[:=][^\r\n]*/gi, '[redacted]')
-    .replace(/\bBearer\s+\S+|(?:https?|ssh):\/\/[^\s/]+@/gi, '[redacted]')
+    .replace(/\bBearer\s+\S+/gi, '[redacted]')
+    .replace(/\b([a-z][a-z0-9+.-]{0,40}:\/\/)[^\s/"<>]+@/gi, '$1[redacted]@')
     .replace(/\b[\w-]{0,40}(?:secret|password|passwd|token|api[_-]?key|private[_-]?key)[\w-]{0,20}["']?(?:[ \t]*[:=,][ \t]*|[ \t]+)(?:"[^"\n]*"|'[^'\n]*'|[^\s,;]+)/gi, '[redacted]')
     .replace(/\b(?:gh[pousr]_|github_pat_|sk-|AKIA|xox[baprs]-)[\w-]{8,}/g, '[redacted]')
+    .replace(/(["'])(?:\/(?:Users|home|root|tmp|private|var\/folders)\/|[a-z]:[\\/]|~\/)[^\r\n]*?\1/gi, '$1[private path]$1')
     .replace(/(?:\/(?:Users|home|root|tmp|private|var\/folders)\/|\b[a-z]:[\\/]|~\/)[^\s"'<>]*/gi, '[private path]')
 }
 
 const entities = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 const escape = value => clean(value).replace(/[&<>"']/g, c => entities[c])
-const mdText = value => escape(value).replace(/[\r\n]+/g, ' ').replace(/[\\|`*_[\]~!#]/g, c => '&#' + c.charCodeAt(0) + ';')
+const mdText = value => escape(value).replace(/[\r\n]+/g, ' ').replace(/[\\|`*_[\]~!]/g, c => '&#' + c.charCodeAt(0) + ';')
 
 function evidenceFor(dir, rows, mode, warnings) {
   const images = []
@@ -287,6 +289,28 @@ function chromium(explicit = process.env.PROOF_CHROME) {
   return candidates.find(executable)
 }
 
+// Chromium writes one classic xref table with fixed-width entries. Follow an
+// in-use entry to its page dictionary instead of trusting arbitrary PDF markers.
+function validPdf(data) {
+  const trailer = data.subarray(-1024).toString('latin1').match(/startxref\s+(\d+)\s+%%EOF\s*$/)
+  const offset = Number(trailer?.[1])
+  if (!/^%PDF-\d\.\d/.test(data.toString('latin1', 0, 8)) || !(offset > 8 && offset < data.length)) return false
+  const table = data.toString('latin1', offset, offset + 64).match(/^xref\r?\n0 (\d+)\r?\n/)
+  if (!table) return false
+  const first = offset + table[0].length
+  const end = first + 20 * Number(table[1])
+  if (end > data.length || data.toString('latin1', end, end + 7) !== 'trailer') return false
+  for (let id = 1, i = first + 20; i < end; id++, i += 20) {
+    const entry = data.toString('latin1', i, i + 20).match(/^(\d{10}) 00000 n\s+$/)
+    if (!entry) continue
+    const pos = Number(entry[1])
+    if (pos >= offset) continue
+    const object = data.toString('latin1', pos, pos + 80)
+    if (object.startsWith(id + ' 0 obj') && /^\d+ 0 obj\s*<<\s*\/Type\s*\/Page\b/.test(object)) return true
+  }
+  return false
+}
+
 async function printPdf(browser, content) {
   const dir = mkdtempSync(join(tmpdir(), 'proof-print-'))
   try {
@@ -298,9 +322,7 @@ async function printPdf(browser, content) {
       '--print-to-pdf=' + join(dir, 'report.pdf'), pathToFileURL(source).href
     ], { cwd: dir, timeout: 30000, killSignal: 'SIGKILL' })
     const data = read(dir, 'report.pdf', 64 * MiB)
-    const trailer = data.subarray(-1024).toString('latin1').match(/startxref\s+(\d+)\s+%%EOF\s*$/)
-    if (!data.toString('latin1', 0, 8).startsWith('%PDF-') || !trailer ||
-        Number(trailer[1]) >= data.length || !data.includes('/Type /Page')) throw Error('Invalid PDF')
+    if (!validPdf(data)) throw Error('Invalid PDF')
     return data
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
