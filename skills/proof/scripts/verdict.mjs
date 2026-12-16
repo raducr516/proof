@@ -2,20 +2,24 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } fr
 import { join } from 'node:path'
 import { checks, text } from './contract.mjs'
 
+export function readTextFile(path) {
+  if (!lstatSync(path).isFile()) throw Error('Fișier obișnuit necesar')
+  const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
+  const fd = openSync(path, flags)
+  try {
+    if (!fstatSync(fd).isFile()) throw Error('Fișier obișnuit necesar')
+    const bytes = readFileSync(fd)
+    if (bytes.includes(0)) throw Error('Fișier binar')
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } finally {
+    closeSync(fd)
+  }
+}
+
 function artifact(dir, name) {
   if (!text(name) || !/^[a-zA-Z0-9_-]+[.](txt|log)$/.test(name)) return false
   try {
-    const path = join(dir, name)
-    if (!lstatSync(path).isFile()) return false
-    const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    const fd = openSync(path, flags)
-    try {
-      if (!fstatSync(fd).isFile()) return false
-      const bytes = readFileSync(fd)
-      return !bytes.includes(0) && text(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
-    } finally {
-      closeSync(fd)
-    }
+    return text(readTextFile(join(dir, name)))
   } catch {
     return false
   }
