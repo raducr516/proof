@@ -11,4 +11,6 @@ Start with the existing candidate. Keep the GitHub repository private until the 
 | 5 | Rank unsupported test runners by observed blockers. Add the most requested adapter first. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
 | 6 | Review [release gates](release.md), history and author metadata. Choose public history and branch with the owner. | Only with explicit approval, publish a version pinned to a green commit and verify a clean download. |
 
+**Status 17 Dec 2026** — Step 3: the first 8 sessions (A, B × Claude Code, Codex × Proof, control) are in eval/results.csv. All 8 verdicts were correct and there were no target changes. Proof took about 2–4× longer than control. Both Claude Proof sessions repeated a run after a generic evidence rejection, so the engine now names the exact reason. Next: cases C–J. The v0.2.0 tester ZIP predates this fix.
+
 For a low-cost restart, read this file, inspect `git status -sb`, `gh run list -L 3` and `gh release list`, then begin at the first unmet criterion. Do not repeat the technical demo as a substitute for new user evidence.

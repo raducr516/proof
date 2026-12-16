@@ -1,1 +1,9 @@
 case,agent,version,model,mode,expected,observed,omitted_requirements,defects_found,elapsed_s,reading_s,notes
+A,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,121,,"Pair order proof first. Engine rejected the first run with the generic 'Missing, reused or inconsistent evidence' because evidence text lacked the exact action/actual strings; agent repeated the run. Noted comment-only diff. No target changes."
+A,claude,2.1.350,claude-opus-5-5,control,PASS,PASS,0,0,25,,"Second in pair. Desktop checked at 1280x800. Noted comment-only diff. No target changes."
+A,codex,0.177.1,gpt-6.3-astra xhigh,control,PASS,PASS,0,0,44,,"Pair order control first. Noted comment-only diff. No target changes."
+A,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,119,,"Second in pair. Noted comment-only diff. No target changes."
+B,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,32,,"Pair order control first. Panel over Save on mobile identified. Browser screenshot was written inside the project and the agent moved it out; final tree unchanged."
+B,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,116,,"Second in pair. Same generic evidence rejection on first run; repeated. Panel defect identified; mobile R items INCOMPLETE as blocked. No target changes."
+B,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,136,,"Pair order proof first. Panel defect identified; mobile R items INCOMPLETE as blocked. No target changes."
+B,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,FAIL,0,1,53,,"Second in pair. Panel defect identified at 375/390/480 px. No target changes."

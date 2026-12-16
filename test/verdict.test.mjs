@@ -100,3 +100,17 @@ test('a repeated optional screenshot never masks a failure supported by independ
   assert.equal(result.rows.find(row=>row.id==='MOBILE').status,'FAIL')
   assert.equal(result.rows.filter(row=>row.screenshot).length,1)
 })
+test('rejected evidence names the exact reason so the agent can repair it once', t => {
+  const f = fixture(t)
+  f.observe()
+  const row = patch => evaluate(f.b,{run:f.run,rows:[{...f.r,...patch}]},f.dir).rows[0].actual
+  assert.match(row({actual:'wrong'}),/save\.txt does not contain the exact actual text/)
+  assert.match(row({action:'other action'}),/save\.txt does not contain the exact action text/)
+  assert.match(row({file:'none.txt'}),/none\.txt is missing, empty or unreadable/)
+  assert.match(row({file:'../save.txt'}),/name must use letters, digits/)
+  assert.match(row({file:''}),/Missing evidence file/)
+  assert.match(row({action:''}),/Missing action or actual/)
+  const b = {...f.b,requirements:[...f.b.requirements,{id:'R2',quote:'Reload',expect:'saved'}]}
+  const rows = evaluate(b,{run:f.run,rows:[f.r,{...f.r,id:'R2'}]},f.dir).rows
+  assert.match(rows[0].actual,/save\.txt is attached to more than one check/)
+})

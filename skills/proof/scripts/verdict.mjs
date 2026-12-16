@@ -22,6 +22,23 @@ function proof(dir, file, row) {
   }
 }
 
+// Explains a rejection so the agent can repair the evidence without
+// repeating every check. Only called after proof() has already refused it.
+function rejection(dir, {action, actual, file}, reused) {
+  if (!text(action) || !text(actual)) return 'Missing action or actual'
+  if (!text(file)) return 'Missing evidence file'
+  if (!textName.test(file) && !imageName.test(file))
+    return `Evidence file ${file}: name must use letters, digits, _ or - with .txt, .log, .png or .webp, directly inside the run directory`
+  if (reused) return `Evidence file ${file} is attached to more than one check or repeats another file`
+  if (imageName.test(file)) return `Evidence file ${file} is missing or not a valid static image`
+  let body
+  try { body = readTextFile(join(dir,file)) } catch {}
+  if (!text(body)) return `Evidence file ${file} is missing, empty or unreadable as UTF-8 text`
+  if (!body.includes(action)) return `Evidence file ${file} does not contain the exact action text`
+  if (!body.includes(actual)) return `Evidence file ${file} does not contain the exact actual text`
+  return 'Missing, reused or inconsistent evidence'
+}
+
 function observed(dir, row, check, reused) {
   if (!row) return invalid('Check omitted')
   const {status,action,actual,file,screenshot} = row
@@ -35,8 +52,8 @@ function observed(dir, row, check, reused) {
   }
   if (status === 'INCOMPLETE') return {...partial,...invalid(text(actual) ? actual : 'Missing blocker')}
   if (check.ambiguous) return invalid('Unresolved criterion: '+check.expect)
-  if (!['PASS','FAIL'].includes(status) || !text(action) || !text(actual) || !hash || reused)
-    return invalid('Missing, reused or inconsistent evidence')
+  if (!['PASS','FAIL'].includes(status)) return invalid('Status must be PASS, FAIL or INCOMPLETE')
+  if (!text(action) || !text(actual) || !hash || reused) return invalid(rejection(dir,row,reused))
   return {...partial,status,actual}
 }
 
