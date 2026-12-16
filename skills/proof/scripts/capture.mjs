@@ -18,6 +18,8 @@ function hasCases(stdout, passed) {
 function classify(stdout, p) {
   if (p.error || p.signal || p.status == null)
     return ['INCOMPLETE','Command blocked: '+(p.error?.code || p.signal || 'no exit status')]
+  if (p.status !== 0 && !stdout.trim() && /^Could not find '/.test(p.stderr || ''))
+    return ['INCOMPLETE','Test target unavailable. Check the path or pass explicit test files.']
   const tap = stdout.match(/^# tests (\d+)\r?\n# suites \d+\r?\n# pass (\d+)\r?\n# fail (\d+)\r?\n# cancelled (\d+)\r?\n# skipped (\d+)\r?\n# todo (\d+)\r?\n# duration_ms [\d.]+\s*$/m)
   if (!tap || !stdout.startsWith('TAP version 13') || !stdout.endsWith(tap[0]))
     return ['INCOMPLETE','Unrecognized suite summary. Use the Node TAP reporter.']

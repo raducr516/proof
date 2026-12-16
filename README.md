@@ -2,78 +2,122 @@
 
 **Your AI says it's done. Prove it.**
 
-Proof checks a local change against the original request, collects evidence and stops before fixes. Invoke it explicitly in Codex or Claude Code. The agent replies in your language. The local CLI and exported reports use English.
+Proof is a local verification skill for **Codex and Claude Code**. Ask it to check a finished change against your original request. You get a verdict for each requirement, the evidence behind it and a list of anything the agent could not verify. Proof stops before making fixes.
 
-| Address form demo | Automated test | Desktop | Mobile | Proof |
-|---|---|---|---|---|
-| Save and reload a valid address | PASS | PASS | PASS | **PASS** |
-| Same form with a panel over Save on mobile | PASS | PASS | FAIL | **FAIL** |
+[Try the demo](#try-it-in-one-minute) · [Install](#install-the-skill) · [Run Proof](#run-proof) · [Configure](#choose-your-defaults) · [Read the evidence](#understand-the-verdict)
 
-The test only looks for a Save button in HTML. At 390 × 844 a real click hits the panel. The second run reports **2/3 requirements confirmed** and names the failed checks R3 and MOBILE. Those IDs describe one defect. [Run both cases locally](#run-the-demo).
+## What it catches
 
-## Install from this checkout
+The automated test found a Save button in the HTML. On a phone-sized screen, a panel covered the button. Proof tried a real click and reported **FAIL** even though the test passed.
 
-Use Node.js 22+ and Git. No npm dependencies or network access are required for the CLI. Browser checks need an agent with local browser and console access. PDF export uses an installed Chrome or Chromium.
+![Proof report showing a successful desktop save and a mobile panel covering Save](demo/mobile-check.png)
 
-From the Proof repository, run one command before starting the task. Use a project you control. The installer refuses to overwrite an existing skill.
+The demo uses isolated Chromium viewports at 1440 × 900 and 390 × 844. It checks both layouts, captures console errors and reloads the desktop form to verify that the saved address persists.
+
+## Try it in one minute
+
+Use Git and Node.js 22 or newer on macOS or Linux. The CLI has **no npm dependencies**. While the repository is private, use a GitHub account with access.
 
 ```sh
-node install.mjs codex /absolute/path/to/project
-# Or for Claude Code
-node install.mjs claude /absolute/path/to/project
+git clone https://github.com/raducr516/proof.git
+cd proof
+npm run demo
 ```
 
-Open a new session in that project. The installer puts the skill under `.agents/skills/proof` for Codex or `.claude/skills/proof` for Claude Code, with the appropriate explicit-invocation policy. To uninstall, remove only that installed copy. If the copy is untracked, record it as part of your baseline before implementation. For a known clean history use a project with the skill already included in the initial commit.
+The offline demo builds a temporary project and runs a real test. Its validator accepts an invalid address. Expect **“Expected FAIL reproduced”** and paths to the reports. The demo command exits successfully when Proof catches the defect. Open `report.html` to see the evidence. No agent, browser or API key is needed for this example. PDF export is optional.
 
-After implementation invoke `$proof` in Codex or `/proof` in Claude Code in the conversation with the original request. In a new conversation include the active requirements, restrictions, known initial state, local test command and any local URL.
+To reproduce the **mobile** example above, run `python3 demo/verify.py` with Python Playwright and its Chromium browser already installed. Expect one PASS and one FAIL. Both examples leave private run directories for inspection and remove their temporary test projects.
 
-> $proof Verify the original request without editing. Only app/index.html may change. The project was clean at HEAD before this task and there have been no commits since. Use node --test app/smoke.test.mjs and the local server at http://127.0.0.1:8765.
+## Install the skill
 
-Use the baseline statement only if true. Unknown attribution blocks SCOPE. A passing run requires evidence for every declared requirement and control.
+From the cloned Proof directory, choose the agent you use. Replace the final argument with the absolute path of an existing project. Install before starting the task.
 
-## Configure on request
-
-Use `$proof setup` or `/proof setup` to choose the creator preset or customize. A regular check skips the questionnaire.
-
-| Preference | Creator recommendation | Other choices |
+| Agent | Install from the checkout | Invoke in a new session |
 |---|---|---|
-| Verification | Standard, all required checks | Quick, deep |
-| PDF alongside chat | On FAIL or INCOMPLETE | Always, on request |
-| Evidence | Selected screenshots and short sanitized excerpts | Issues only, all checks |
+| Codex | `node install.mjs codex /path/to/project` | `$proof` |
+| Claude Code | `node install.mjs claude /path/to/project` | `/proof` |
 
-For a one-off export, ask for a PDF, Markdown or HTML in the same request. Settings apply to this run unless you choose to save. The CLI keeps project preferences in `~/.proof/<project-hash>.json` and global ones in `~/.proof/config.json`. A flag wins over the brief, then project, global and creator defaults. The target directory stays untouched.
+The installer creates `.agents/skills/proof` for Codex or `.claude/skills/proof` for Claude Code. Each package includes its explicit-invocation policy and license. Existing installations are left intact.
 
-## Run the demo
+**Before implementation**, establish a known baseline that includes the skill. For a clean Git project, record the output of `git rev-parse HEAD` and confirm `git status --porcelain --untracked-files=all` is empty. If you have pre-existing changes, keep a record of them. Unknown attribution leaves the scope check incomplete. Never commit private files just to obtain a clean status.
 
-```sh
-npm test
-# Optional end-to-end example using existing Python Playwright and Chromium
-python3 demo/verify.py
+To upgrade, move your existing Proof folder outside the project, install the new version and restart your agent. To uninstall, remove only that Proof folder. Saved preferences and reports are separate.
+
+## Run Proof
+
+After the agent finishes a change, invoke Proof in the same conversation. It can reuse the original request and any corrections. Use the prefix for your agent.
+
+**Codex**
+
+```text
+$proof Check the original requirements without editing. Include a Markdown report.
 ```
 
-The example creates disposable Git projects and separate private evidence directories, opens local files, runs a real suite, takes screenshots and validates both verdicts. It prints the directories to inspect. The failing example generates a PDF when Chromium is available. You can also follow the [manual protocol](eval/cases.md) with an agent. The examples are technical checks. [Paired agent measurements](eval/results.csv) and [the voluntary pilot](eval/pilot.csv) remain open.
+**Claude Code**
 
-## CLI and artifacts
-
-Set CLI to the absolute path of `skills/proof/scripts/proof.mjs`, then work from the target root. See the [skill](skills/proof/SKILL.md) for complete input examples.
-
-```sh
-node "$CLI" config
-RUN=$(mktemp -d)
-# Write brief.json in RUN with run equal to the directory basename.
-node "$CLI" init "$RUN"
-node "$CLI" exec "$RUN" -- node --test
-# Continue after codes 1 or 2. Add manual evidence and observations.json.
-node "$CLI" "$RUN" --md --html
-# Reopen the recorded result without executing commands or testing current sources.
-node "$CLI" replay "$RUN" --pdf
-node "$CLI" diff "$OLD_RUN" "$RUN"
+```text
+/proof Verify the finished change. Check mobile interactions and export a PDF.
 ```
 
-- **PASS (0)** means all declared requirements and required checks have accepted evidence. **FAIL (1)** means a demonstrated failure in a valid run, even if other checks are missing. **INCOMPLETE (2)** means invalid inputs, changed sources, a blocker or missing evidence without a demonstrated failure. Initialization and settings use 0 for successful operation. Diff returns the newer report's code.
-- **Scope.** Proof resolves the known baseline, compares staged, unstaged, committed and untracked paths, and checks literal directory and file rules. Forbidden paths take precedence. It compares source contents, HEAD and index at checkpoints. Git-ignored untracked files, transient changes between snapshots and external side effects are outside this guarantee. No-Git mode requires explicit `--no-git`. Only `stabilityOnly:true` without historical rules can pass there.
-- **Suite.** The wrapper records argv, exit code, duration and a filtered log, with a 120-second limit and bounded output. It requests TAP for direct `node --test` invocations. Only recognized Node TAP summaries are graded automatically. Omitted, empty and unrecognized suites remain incomplete. Run only trusted, non-mutating local commands. The wrapper does not sandbox them.
-- **Evidence.** `init` fixes the brief before testing. Proof produces `report.json` and a digest manifest at finalization. Do not redirect output into these files. Replay checks stored digests, including screenshots. Editing the entire run and its digests can defeat these checks. The agent still judges the completeness of requirements, relevance of evidence and provenance of the baseline. Start a fresh run for a changed task or legacy v0.1 folder.
-- **Export.** Add `--md`, `--html`, `--pdf` or `--no-pdf`. PDF uses a temporary Chromium profile and falls back to standalone HTML if unavailable. Set `PROOF_CHROME` to an absolute trusted executable path for custom installations. Check returned files and warnings. Review screenshots and logs before attaching or sharing. Automatic text filtering is limited and cannot remove private pixels or image metadata. Delete private run folders when no longer needed.
+In a fresh conversation, provide the original task, allowed files, the known starting state and the local test command. Include the local URL for web checks. For example, if the baseline statement is true:
 
-Local development build. No hosted service, telemetry, automatic fixes, remote comments or public release.
+```text
+$proof Verify without editing. The task was "Show Invalid email for abc.
+Keep the saved address after reload. Save must work on desktop and mobile.
+Change only app/index.html." The project was clean at HEAD before this task
+and there have been no commits since. Use node --test app/smoke.test.mjs
+and http://127.0.0.1:8765 with test@example.invalid.
+```
+
+Browser checks need local browser and console access. A missing tool leaves the affected checks unconfirmed. The agent replies in your language. The CLI and report templates are in English.
+
+## Choose your defaults
+
+Run `$proof setup` or `/proof setup` to accept the creator preset or customize it. Ordinary checks skip the questionnaire.
+
+| Setting | Recommended by the creator | Alternatives |
+|---|---|---|
+| Verification | Standard · all required checks | Quick · critical checks first, Deep · add boundary and regression checks |
+| PDF alongside chat | On FAIL or INCOMPLETE | Always, only on request |
+| Evidence | Relevant screenshots and short sanitized excerpts | Issues only, details for every check |
+
+One-off requests override saved preferences. Save settings only for the current project or for all projects. Project settings live under a hash of the project path in `~/.proof/`. Global preferences live in `~/.proof/config.json`. Quick mode cannot turn a missing check into a pass.
+
+## Understand the verdict
+
+| Verdict | Exit | Meaning |
+|---|---:|---|
+| **PASS** | 0 | All declared requirements and required controls have accepted evidence. |
+| **FAIL** | 1 | At least one failure is demonstrated in a valid run. Other checks may still be blocked. |
+| **INCOMPLETE** | 2 | Evidence is missing, a criterion is unclear, the environment is blocked or the run is invalid. |
+
+The count covers functional requirements only. **SUITE** checks automated tests. **SCOPE** checks change boundaries. A web run adds **DESKTOP**, **MOBILE** and **CONSOLE**. Deep web verification adds **NETWORK** and **OVERFLOW**.
+
+Every valid completed run includes `report.json`, evidence and a digest manifest in a private folder outside the project. Ask for Markdown, standalone HTML or PDF. PDF export uses local Chrome or Chromium and falls back to HTML when unavailable. Set `PROOF_CHROME` to an absolute, trusted browser executable path for custom installations.
+
+### Reopen or compare reports
+
+From the Proof checkout, set the CLI path before changing to the target project. Use actual run paths printed by Proof.
+
+```sh
+CLI="$PWD/skills/proof/scripts/proof.mjs"
+cd /path/to/project
+node "$CLI" replay /path/to/run --pdf
+node "$CLI" diff /path/to/old-run /path/to/new-run
+```
+
+Replay verifies saved digests without rerunning tests. Diff compares check IDs and criteria, and returns the newer verdict's exit code. See the [skill instructions and JSON examples](skills/proof/SKILL.md) for manual collection.
+
+## Trust boundaries
+
+- Run only trusted, non-mutating commands. The wrapper captures output and exit status but does not sandbox test code. It limits execution to 120 seconds and bounds captured output.
+- Automatic suite grading currently recognizes Node TAP summaries. Prefer direct `node --test` commands. Skipped, empty or unrecognized results stay INCOMPLETE.
+- Git checks compare HEAD, the index and non-ignored working files at checkpoints. They cannot detect every transient edit or external side effect. Explicit no-Git mode can attest source stability only.
+- An agent still decides which requirements to extract and whether evidence is relevant. Hashes detect changes relative to the stored manifest. Someone able to rewrite all run files can also replace those hashes.
+- Use synthetic inputs. Review screenshots, metadata and logs before sharing. Text filtering is limited. The Proof CLI has no telemetry. Your agent and test commands have their own data policies.
+
+## Development
+
+Run `npm test` from the checkout. The [evaluation protocol](eval/cases.md) describes the separate comparison with and without Proof. The paired evaluation and user pilot remain open. No comparative performance claims are made.
+
+[Private tester guide](docs/testers.md) · [Next steps](docs/next-steps.md) · [Release checklist](docs/release.md) · [MIT license](LICENSE)

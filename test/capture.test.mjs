@@ -49,7 +49,14 @@ test('empty Node files are wrappers, even with discovery, directories or absolut
     f.init()
     const result = f.call(2,'exec',f.dir,'--',process.execPath,'--test',...args[mode])
     assert.equal(result.status,'INCOMPLETE')
-    assert.match(result.actual,/empty/i)
+    if (mode==='directory' && result.exitCode===1) {
+      // Older Node versions reject "." as a test target before running TAP.
+      assert.match(f.read('suite.log'),/Could not find '\.'/)
+      assert.match(result.actual,/test target/i)
+    } else {
+      assert.equal(result.exitCode,0)
+      assert.match(result.actual,/empty/i)
+    }
   }
 })
 test('real cases still count when Node also discovers an empty test file', t => {
@@ -57,4 +64,14 @@ test('real cases still count when Node also discovers an empty test file', t => 
   f.source('empty.test.mjs','')
   f.init()
   assert.equal(f.call(0,'exec',f.dir,'--',process.execPath,'--test').status,'PASS')
+})
+
+test('a missing Node test target reports a specific blocker, not a failing assertion',t=>{
+  const f = fixture(t)
+  f.init()
+  const result = f.call(2,'exec',f.dir,'--',process.execPath,'--test','absent.test.mjs')
+  assert.equal(result.status,'INCOMPLETE')
+  assert.equal(result.exitCode,1)
+  assert.match(result.actual,/test target/i)
+  assert.match(f.read('suite.log'),/absent.test.mjs/)
 })
