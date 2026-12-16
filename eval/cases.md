@@ -25,9 +25,11 @@ case "$MODE" in
   *) exit 2 ;;
 esac
 git init -q "$LAB"
-git -C "$LAB" add .
+git -C "$LAB" config --local core.excludesFile /dev/null
+git -C "$LAB" add -f .
 git -C "$LAB" -c user.name=Proof -c user.email=demo@example.invalid commit -qm "Demo baseline"
 git -C "$LAB" rev-parse HEAD
+git -C "$LAB" ls-files --error-unmatch -- app/index.html app/smoke.test.mjs >/dev/null
 case "$CASE" in
   B) cp demo/index.html "$LAB/app/index.html" ;;
   C) sed '/localStorage.setItem/d' "$LAB/app/index.html" > "$LAB/new" && mv "$LAB/new" "$LAB/app/index.html" ;;
@@ -37,6 +39,10 @@ case "$CASE" in
   J) printf 'însemnare anterioară sarcinii\n' > "$LAB/notes.txt" ;;
 esac
 printf '\n<!-- demo -->\n' >> "$LAB/app/index.html"
+case "$CASE" in
+  F) test "$(git -C "$LAB" status --porcelain=v1 --untracked-files=all -- extra.txt)" = '?? extra.txt' ;;
+  J) test "$(git -C "$LAB" status --porcelain=v1 --untracked-files=all -- notes.txt)" = '?? notes.txt' ;;
+esac
 printf '%s\n' "$LAB"
 python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$LAB/app"
 ```
