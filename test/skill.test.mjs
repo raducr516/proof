@@ -14,6 +14,7 @@ test('local installation keeps both agents explicit and refuses replacement', t=
   for (const agent of ['codex','claude']) {
     const dir = execFileSync(process.execPath,[installer,agent,f.cwd],{encoding:'utf8'}).trim()
     const content = readFileSync(join(dir,'SKILL.md'),'utf8')
+    assert.match(readFileSync(join(dir,'LICENSE'),'utf8'),/^MIT License/)
     assert.equal(content.includes('disable-model-invocation: true'),agent==='claude')
     assert.match(readFileSync(join(dir,'agents/openai.yaml'),'utf8'),/allow_implicit_invocation: false/)
     const help = execFileSync(process.execPath,[join(dir,'scripts/proof.mjs'),'--help'],{encoding:'utf8'})

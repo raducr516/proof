@@ -4,8 +4,24 @@
   "private": true,
   "description": "Check completed work against the original request with fresh local evidence.",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "bin": { "proof": "skills/proof/scripts/proof.mjs" },
-  "scripts": { "test": "node --test test/*.test.mjs demo/smoke.test.mjs" },
-  "files": ["skills/proof", "install.mjs"]
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "proof": "skills/proof/scripts/proof.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs demo/smoke.test.mjs",
+    "demo": "node demo/quickstart.mjs"
+  },
+  "files": [
+    "skills/proof",
+    "install.mjs"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raducr516/proof.git"
+  },
+  "homepage": "https://github.com/raducr516/proof#readme"
 }
