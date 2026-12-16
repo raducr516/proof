@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readdirSync, realpathSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { bytes, create, digest, read } from './files.mjs'
 import { outside, snapshot, scope, stable } from './state.mjs'
 import { checks } from './contract.mjs'
@@ -97,6 +97,17 @@ export function replay(dir) {
   if (report.run!==basename(dir)) throw Error('Wrong run directory')
   verifyArtifacts(report,dir)
   return report
+}
+
+export function checkExport(dir) {
+  const {state} = read(dir,'start.json')
+  const message = 'Export requires a run directory outside the project'
+  if (!outside('.',dir)) throw Error(message)
+  // Replay can run from a different working directory after the run moved.
+  for (let path = realpathSync(dir); ; path = dirname(path)) {
+    if (digest(path) === state.project) throw Error(message)
+    if (path === dirname(path)) break
+  }
 }
 
 export function compare(before,after) {

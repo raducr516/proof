@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fixture } from './helpers.mjs'
@@ -75,4 +75,15 @@ test('diff only calls a fix when criteria are unchanged', t => {
   const h = fixture(t,{patch:{requirements:[{id:'R1',quote:'Delete',expect:'deleted'}]}})
   h.init(); h.observe([]); h.finish(2)
   assert.equal(g.call(2,'diff',f.dir,h.dir).changes[0].change,'criteria changed')
+})
+test('replay refuses exports after a sealed run moves inside the project', t => {
+  const f = fixture(t)
+  f.init(); f.exec(); f.observe(); f.finish(0)
+  const moved = join(f.cwd,f.run)
+  renameSync(f.dir,moved)
+  const other = fixture(t)
+  for (const {call} of [f,other]) {
+    assert.match(call(2,'replay',moved,'--html').reason,/outside/)
+    assert.equal(existsSync(join(moved,'report.html')),false)
+  }
 })

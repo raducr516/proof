@@ -1,7 +1,19 @@
 import { spawnSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 import { clean as scrub } from './reports.mjs'
 import { create } from './files.mjs'
+
+// Node counts an empty file as one successful top-level test. Match its raw
+// TAP name before redaction, including escaped backslashes and hash signs.
+function hasCases(stdout, passed) {
+  let wrappers = 0, results = 0
+  for (const [,name] of stdout.matchAll(/^ok \d+ - (.+)$/gm)) {
+    results++
+    if (existsSync(name.replace(/\\([\\#])/g,'$1'))) wrappers++
+  }
+  return results > wrappers && passed > wrappers
+}
 
 function classify(stdout, p) {
   if (p.error || p.signal || p.status == null)
@@ -12,7 +24,8 @@ function classify(stdout, p) {
   const [total,passed,failed,cancelled,skipped,todo] = tap.slice(1).map(Number)
   const actual = [passed+' passed', failed+' failed', skipped+' skipped',cancelled+' cancelled',todo+' todo'].join(', ')
   if (failed) return ['FAIL',actual]
-  if (!passed || skipped || cancelled || todo || total !== passed || p.status !== 0 || /^1\.\.0\s*$/m.test(stdout))
+  if (!passed || skipped || cancelled || todo || total !== passed || p.status !== 0 ||
+      /^1\.\.0\s*$/m.test(stdout) || !hasCases(stdout,passed))
     return ['INCOMPLETE','Empty, partial or blocked suite. '+actual]
   return ['PASS',actual]
 }
@@ -28,9 +41,9 @@ export function capture(dir, argv) {
   const p = spawnSync(command,args,{shell:false,encoding:'utf8',timeout:120000,
     killSignal:'SIGKILL',maxBuffer:1024*1024,stdio:['ignore','pipe','pipe']})
   const durationMs = Math.round(performance.now()-start)
-  const stdout = scrub(p.stdout || '')
+  const stdout = p.stdout || ''
   const [status,actual] = classify(stdout,p)
   const file = 'suite.log'
-  const sha256 = create(dir,file,[action,actual,stdout,scrub(p.stderr || '')].join('\n'))
+  const sha256 = create(dir,file,[action,actual,scrub(stdout),scrub(p.stderr || '')].join('\n'))
   return {id:'SUITE',status,action,actual,exitCode:p.status,signal:p.signal,durationMs,file,sha256}
 }

@@ -47,9 +47,20 @@ export function evaluate(b, o, dir, controls = []) {
   const names = o.rows.flatMap(r=>[r.file,r.screenshot]).filter(text)
   const reused = new Set(['suite.log','scope.log'])
   const seen = new Set()
+  const byHash = new Map(controls.map(r=>[r.sha256,r.file]))
   for (const name of names) {
-    if (seen.has(name)) reused.add(name)
+    if (seen.has(name)) {
+      reused.add(name)
+      continue
+    }
     seen.add(name)
+    const hash = proof(dir,name)
+    if (!hash) continue
+    if (byHash.has(hash)) {
+      reused.add(byHash.get(hash))
+      reused.add(name)
+    }
+    byHash.set(hash,name)
   }
   const rows = list.map(check => {
     const auto = controls.find(r=>r.id===check.id)

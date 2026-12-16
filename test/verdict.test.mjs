@@ -56,3 +56,33 @@ test('partial observations keep valid supporting fields', t => {
   assert.equal(row.file,'save.txt')
   assert.equal(row.actual,'Blocked')
 })
+test('copied manual files and aliases cannot satisfy two requirements', t => {
+  const f = fixture(t)
+  f.observe()
+  const b = {...f.b,requirements:[...f.b.requirements,{id:'R2',quote:'Reload',expect:'saved'}]}
+  for (const file of ['copy.txt','SAVE.txt']) {
+    f.write(file,f.read('save.txt'))
+    const rows = [f.r,{...f.r,id:'R2',file}]
+    const result = evaluate(b,{run:f.run,rows},f.dir)
+    assert.deepEqual(result.rows.slice(0,2).map(r=>r.status),['INCOMPLETE','INCOMPLETE'])
+  }
+})
+test('a copy of generated evidence cannot satisfy a manual check', t => {
+  const f = fixture(t)
+  f.init(); f.exec()
+  f.observe([{...f.r,action:'node',actual:'passed'}])
+  f.write('save.txt',f.read('suite.log'))
+  const {rows} = f.finish(2)
+  assert.equal(rows[0].status,'INCOMPLETE')
+  assert.equal(rows.find(r=>r.id==='SUITE').status,'PASS')
+})
+test('a screenshot and a direct image cannot reuse identical bytes', t => {
+  const f = fixture(t)
+  f.observe()
+  const b = {...f.b,requirements:[...f.b.requirements,{id:'R2',quote:'Reload',expect:'saved'}]}
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
+  f.write('first.png',png)
+  f.write('second.png',png)
+  const rows = [{...f.r,screenshot:'first.png'},{...f.r,id:'R2',file:'second.png'}]
+  assert.deepEqual(evaluate(b,{run:f.run,rows},f.dir).rows.slice(0,2).map(r=>r.status),['INCOMPLETE','INCOMPLETE'])
+})

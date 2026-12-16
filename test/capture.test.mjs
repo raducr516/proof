@@ -42,3 +42,19 @@ test('suite log changes invalidate a capture, secrets are scrubbed before writin
   f.write('suite.log','ok')
   assert.match(f.finish(2).reason,/changed/)
 })
+test('empty Node files are wrappers, even with discovery, directories or absolute paths', t => {
+  for (const mode of ['file','discovery','directory','absolute']) {
+    const f = fixture(t,{suite:'// no tests'})
+    const args = {file:['test.mjs'], discovery:[], directory:['.'], absolute:[join(f.cwd,'test.mjs')]}
+    f.init()
+    const result = f.call(2,'exec',f.dir,'--',process.execPath,'--test',...args[mode])
+    assert.equal(result.status,'INCOMPLETE')
+    assert.match(result.actual,/empty/i)
+  }
+})
+test('real cases still count when Node also discovers an empty test file', t => {
+  const f = fixture(t)
+  f.source('empty.test.mjs','')
+  f.init()
+  assert.equal(f.call(0,'exec',f.dir,'--',process.execPath,'--test').status,'PASS')
+})

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { config } from './config.mjs'
-import { compare, directory, execute, finish, init, replay } from './run.mjs'
+import { checkExport, compare, directory, execute, finish, init, replay } from './run.mjs'
 
 function flags(args, allowed) {
   if (args.some(arg=>!allowed.includes(arg)) || (args.includes('--pdf') && args.includes('--no-pdf')))
@@ -37,6 +37,7 @@ async function main([command,...args]) {
     (policy==='always' || (policy==='issues' && report.status!=='PASS')))
   const md = options.has('--md'), html = options.has('--html')
   if (pdf || md || html) {
+    checkExport(dir)
     try {
       const { writeReports } = await import('./reports.mjs')
       return {...report,...await writeReports(report,dir,{md,html,pdf,evidence})}
