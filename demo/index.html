@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ro">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof · test formular</title>
+<style>
+  body { margin: 20px }
+  .panel { display: none }
+  @media (max-width: 480px) {
+    .panel { display: block; position: fixed; inset: 0 0 auto; height: 110px; background: white }
+  }
+</style>
+<label>Adresă <input id="email"></label>
+<button>Salvează</button>
+<output></output>
+<div class="panel">Panou</div>
+<script>
+  const field = document.querySelector('#email')
+  const out = document.querySelector('output')
+  field.value = localStorage.getItem('proof-demo') || ''
+  document.querySelector('button').onclick = () => {
+    if (!field.value.includes('@')) {
+      out.textContent = 'Email invalid'
+      return
+    }
+    localStorage.setItem('proof-demo', field.value)
+    out.textContent = 'Salvat'
+  }
+</script>
+</html>
