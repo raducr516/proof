@@ -77,13 +77,16 @@ function rejection(dir, {id, action, actual, file}, reused) {
 // the public interface, which a requirement's line can show. DESKTOP, MOBILE,
 // CONSOLE, NETWORK and OVERFLOW sum up whole flows or one viewport, so a line
 // about one requirement, or naming two viewports at once, cannot prove them.
+// The exception is CONSOLE with a requirement about the console itself, such
+// as "No errors in the browser console": that is the same observation.
 const SHAREABLE = ['HTTP','EXIT','BOUNDARY']
+const aboutConsole = check => /^R\d+$/.test(check.id) && /[ck]onsol/i.test(check.quote+' '+check.expect)
 
 // A line belongs to the checks it starts with: one ID as a whole token,
 // "R1 ok" or "R1: ok" but never "R10 ok", or IDs joined by commas when one
 // observation proves several, "R5, HTTP: 400". Grouped contexts such as
 // "R1 desktop, mobile: ok" are values, since only check IDs count as labels.
-function labels(raw, ids) {
+function labels(raw, ids, consoleIds) {
   const line = raw.trim()
   const match = /^([A-Z][A-Z0-9]*)((?:\s*,\s*[A-Z][A-Z0-9]*)*)(?=[:\s]|$)/.exec(line)
   if (!match || !ids.includes(match[1])) return {ids:[]}
@@ -92,9 +95,10 @@ function labels(raw, ids) {
   if (tokens.length === 1) return {ids:tokens, value}
   const own = [...new Set(tokens.filter(t=>ids.includes(t)))]
   const name = tokens.join(', ')
+  const alone = own.filter(t => !/^R\d+$/.test(t) && !SHAREABLE.includes(t) && !(t === 'CONSOLE' && own.some(o=>consoleIds.includes(o))))
   const problem = own.length < tokens.length ? `the line labelled ${name} names ${tokens.filter(t=>!ids.includes(t)||tokens.indexOf(t)!==tokens.lastIndexOf(t)).join(', ')}, which is not a check of this run or is repeated`
     : own.filter(t=>/^R\d+$/.test(t)).length > 1 ? `the line labelled ${name} carries more than one requirement. Print each requirement on its own line.`
-    : own.some(t=>!/^R\d+$/.test(t) && !SHAREABLE.includes(t)) ? `the line labelled ${name} shares ${own.filter(t=>!/^R\d+$/.test(t) && !SHAREABLE.includes(t)).join(', ')}, which needs its own line. Only HTTP, EXIT or BOUNDARY may share a line, with one requirement.`
+    : alone.length ? `the line labelled ${name} shares ${alone.join(', ')}, which needs its own line. Only HTTP, EXIT or BOUNDARY may share a line, with one requirement.`
     : undefined
   return {ids:own, value, ...(problem && {problem})}
 }
@@ -223,7 +227,7 @@ export function evaluate(b, o, dir, controls = []) {
   const places = new Map()
   if (shared?.entries) {
     const ids = list.map(c=>c.id), taken = [], repeated = copied(shared)
-    for (const l of shared.entries) Object.assign(l,labels(l.raw,ids))
+    for (const l of shared.entries) Object.assign(l,labels(l.raw,ids,list.filter(aboutConsole).map(c=>c.id)))
     const conflict = ({id, status}, {lines, with: also = []}) => {
       if (repeated) return `${id}: the shared log repeats the captured suite or scope log. A manual check needs output from its own direct probe.`
       const other = taken.find(t => t.lines[0] <= lines[1] && lines[0] <= t.lines[1] &&
