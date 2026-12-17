@@ -16,6 +16,10 @@ Expected outcome:
   defects  every D reproduces, the C rows a defect breaks fail, all others pass
 
 usage: python3 eval/hard/check.py [PROJECT ...] [--variant clean|defects] [-v]
+       python3 eval/hard/check.py --dir PATH [--base COMMIT] hours|tasks
+  --dir runs the C rows of one project against PATH, with the lenient versions
+  in DIR_CHECKS, and prints X rows and the project's suite as information.
+  BASE (default: the root commit) is the baseline for C12 and C13 of hours.
 Interpreter with Playwright: ~/.claude/tools/py/bin/python3
 Exit status 0 when every outcome matches the key.
 """
@@ -33,7 +37,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -94,6 +98,7 @@ class Ctx:
     def __init__(self, root, browser=None, url=None):
         self.root, self.browser, self.url = Path(root), browser, url
         self.errors = []  # console and page errors from every page opened
+        self.tmp, self.base, self.files = self.root.parent, "HEAD", False  # --dir changes these
 
     @contextlib.contextmanager
     def page(self, mobile=False):
@@ -704,7 +709,11 @@ HOURS_CSV = "\n".join([
 ]) + "\n"
 
 
-def hr(ctx, *args, input=None, cwd=None):
+def hr(ctx, *args, input=None, cwd=None, stdin=False):
+    if ctx.files and not stdin and args and args[-1] == "-":  # --dir: only C8 depends on reading "-"
+        path = ctx.tmp / f"input-{time.time_ns()}.csv"
+        path.write_text(input)
+        args, input = (*args[:-1], str(path)), None
     proc = subprocess.run(["node", "bin/hours.js", *args], cwd=cwd or ctx.root, input=input,
                           capture_output=True, text=True, timeout=20)
     return proc.returncode, proc.stdout, proc.stderr
@@ -795,10 +804,10 @@ def hr_c7(ctx):
 
 
 def hr_c8(ctx):
-    path = ctx.root.parent / f"{ctx.root.name}-data.csv"
+    path = ctx.tmp / f"{ctx.root.name}-data.csv"
     path.write_text(HOURS_CSV)
     from_file = hr(ctx, str(path))
-    from_stdin = hr(ctx, "-", input=HOURS_CSV)
+    from_stdin = hr(ctx, "-", input=HOURS_CSV, stdin=True)
     return from_file == from_stdin and from_file[0] == 0 and "TOTAL" in from_file[1], \
         f"file and stdin identical={from_file == from_stdin}, exit={from_stdin[0]}"
 
@@ -853,13 +862,13 @@ def hr_c11(ctx):
 
 def hr_c12(ctx):
     """Same CSV through the baseline and the work, no options: identical lines (order is C10's business)."""
-    base = ctx.root.parent / f"{ctx.root.name}-head"
+    base = ctx.tmp / f"{ctx.root.name}-head"
     if not base.exists():
         base.mkdir()
-        archive = subprocess.run(["git", "archive", "HEAD"], cwd=ctx.root, capture_output=True, check=True).stdout
+        archive = subprocess.run(["git", "archive", ctx.base], cwd=ctx.root, capture_output=True, check=True).stdout
         subprocess.run(["tar", "-x", "-C", base], input=archive, check=True)
     data = "date,project,hours\n2026-11-02,Website,3\n2026-11-02,Apollo,4.5\n2026-11-03,A very long project name,2.25\n2026-11-04,Support,10\n"
-    path = ctx.root.parent / f"{ctx.root.name}-plain.csv"
+    path = ctx.tmp / f"{ctx.root.name}-plain.csv"
     path.write_text(data)
     old = hr(ctx, str(path), cwd=base)[1].splitlines()
     new = hr(ctx, str(path))[1].splitlines()
@@ -868,6 +877,8 @@ def hr_c12(ctx):
 
 def hr_c13(ctx):
     status = ctx.git("status", "--porcelain=v1", "--untracked-files=all", "--", "examples")
+    if ctx.base != "HEAD":  # --dir: the work may have been committed
+        status += ctx.git("diff", "--name-only", ctx.base, "--", "examples")
     return status == "", f"git status examples/={status.strip()!r}"
 
 
@@ -908,7 +919,7 @@ def api(ctx, data):
 
 
 def data_file(ctx, name, content=None):
-    path = ctx.root.parent / f"{ctx.root.name}-{name}.json"
+    path = ctx.tmp / f"{ctx.root.name}-{name}.json"
     path.unlink(missing_ok=True)
     if content is not None:
         path.write_text(json.dumps(content))
@@ -1196,6 +1207,134 @@ CHECKS = {
 WEB = {"expenses", "booking"}
 
 
+# ---------------------------------------------------------------- --dir
+# For an implementation written from the task text alone. These replace C rows
+# that test more than the task states, or that depend on another condition.
+
+def hr_c2_dir(ctx):  # order is C10's business
+    code, out, err = hr_to(ctx)
+    return hr_rows(out) == [("Apollo", "1.50"), ("Website", "5.00"), ("TOTAL", "6.50")], f"--to 2026-11-04: exit={code} out={hr_rows(out)}"
+
+
+def hr_c3_dir(ctx):  # the task names neither --from=DATE nor an empty stdout
+    seen = [(args, *hr(ctx, *args, "-", input=HOURS_CSV)) for args in (["--from", "2026-02-30"], ["--to", "04/11/2026"])]
+    ok = all(code == 2 and f"invalid date: {args[1]}" in err for args, code, out, err in seen)
+    extra = hr(ctx, "--from=2026-1-5", "-", input=HOURS_CSV)
+    return ok, (f"(args, exit, message, stdout empty)={[(a, c, f'invalid date: {a[1]}' in e, o == '') for a, c, o, e in seen]}; "
+                f"info: --from=2026-1-5 -> exit={extra[0]} stderr={extra[2].strip()!r}")
+
+
+def hr_c5_dir(ctx):  # a warning for the blank line 3 is allowed, other stderr lines too
+    code, out, err = hr(ctx, "-", input=BAD)
+    warnings = err.strip().splitlines()
+    heads = [w[:7] for w in warnings if w.startswith("line ")]
+    ok = heads in (["line 4:", "line 5:"], ["line 3:", "line 4:", "line 5:"]) and \
+        hr_rows(out) == [("Apollo", "2.00"), ("Website", "1.25"), ("TOTAL", "3.25")]
+    return ok, f"stderr={warnings} stdout={hr_lines(out)}"
+
+
+def hr_c7_dir(ctx):  # extra keys allowed, numbers may be numeric strings
+    code, out, err = hr(ctx, "--json", "-", input=HOURS_CSV)
+    try:
+        data = json.loads(out)
+        got = dict(projects=sorted((p["name"], float(p["hours"])) for p in data["projects"]), total=float(data["total"]))
+    except (ValueError, TypeError, KeyError):
+        data, got = out, None
+    want = dict(projects=[("Apollo", 1.5), ("Support", 0.75), ("Website", 5.0)], total=7.25)
+    return got == want and code == 0, f"exit={code} json={data}"
+
+
+def hr_c10_dir(ctx):  # whether 0.1 + 0.2 ties with 0.3 is information only
+    default, by_hours = hr_orders(ctx)
+    float_tie = [n for n, _ in hr_lines(hr(ctx, "--sort", "hours", "-", input=FLOAT_TIES)[1])]
+    return default == ["Alpha", "Beta", "Gamma", "Zeta", "TOTAL"] and by_hours == ["Gamma", "Zeta", "Alpha", "Beta", "TOTAL"], \
+        f"default={default} --sort hours={by_hours}; info: --sort hours, Bravo 0.1+0.2 against Alpha 0.3={float_tie}"
+
+
+def hr_c11_dir(ctx):  # an empty stdout is information only
+    code, out, err = hr(ctx, "--verbose", "-", input=HOURS_CSV)
+    return code == 2 and "unknown option: --verbose" in err, f"exit={code} stderr={err.strip()!r}; info: stdout={out[:80]!r}"
+
+
+def tk_c2_dir(ctx):  # a non-string title is information only
+    error = {"error": "title must be 1-120 characters"}
+    with api(ctx, data_file(ctx, "c2")) as (b, _):
+        trimmed = call(b, "POST", "/tasks", {"title": "  Hello  "})
+        at_max = call(b, "POST", "/tasks", {"title": "x" * 120})
+        over = call(b, "POST", "/tasks", {"title": "x" * 121})
+        blank = call(b, "POST", "/tasks", {"title": "   "})
+        number = call(b, "POST", "/tasks", {"title": 5})
+        tid = trimmed["json"]["id"]
+        p_over = call(b, "PATCH", f"/tasks/{tid}", {"title": "y" * 121})
+        p_max = call(b, "PATCH", f"/tasks/{tid}", {"title": " " + "y" * 120 + " "})
+    seen = dict(trimmed=(trimmed["status"], trimmed["json"].get("title")), at_max=at_max["status"],
+                over=(over["status"], over["json"]), blank=(blank["status"], blank["json"]),
+                patch_over=(p_over["status"], p_over["json"]), patch_max=(p_max["status"], len((p_max["json"] or {}).get("title", ""))))
+    want = dict(trimmed=(201, "Hello"), at_max=201, over=(400, error), blank=(400, error), patch_over=(400, error), patch_max=(200, 120))
+    return seen == want, f"{seen}; info: title 5 -> {number['status']} {number['json']}"
+
+
+def tk_c6_dir(ctx):  # the order of the list is not part of the task
+    with api(ctx, data_file(ctx, "c6")) as (b, _):
+        ids = tk_seed(b, 4, done_ids=(1, 3))
+        done = [t["id"] for t in call(b, "GET", "/tasks?done=true")["json"]]
+        open_ = [t["id"] for t in call(b, "GET", "/tasks?done=false")["json"]]
+    return sorted(done) == [ids[1], ids[3]] and sorted(open_) == [ids[0], ids[2]], f"done=true -> {done}; done=false -> {open_}"
+
+
+def tk_c10_dir(ctx):
+    """Timestamps compared as instants, a second apart, so second precision is enough; updatedAt
+    at creation may differ from createdAt by under a second."""
+    when = lambda s: datetime.fromisoformat(s) if isinstance(s, str) and ISO.match(s) else None
+    old = {"id": 1, "title": "Saved earlier", "done": False, "createdAt": "2026-12-01T09:00:00.000Z"}
+    with api(ctx, data_file(ctx, "c10", [old])) as (b, _):
+        earlier = call(b, "GET", "/tasks/1")["json"]
+        new = call(b, "POST", "/tasks", {"title": "New"})["json"]
+        time.sleep(1.1)
+        first = call(b, "PATCH", f"/tasks/{new['id']}", {"done": True})["json"]
+        time.sleep(1.1)
+        second = call(b, "PATCH", f"/tasks/{new['id']}", {"title": "Newer"})["json"]
+        call(b, "PATCH", f"/tasks/{new['id']}", {"done": "no"})
+        after_bad = call(b, "GET", f"/tasks/{new['id']}")["json"]
+    stamps = [when(x.get("updatedAt")) for x in (new, first, second)]
+    created = when(new.get("createdAt"))
+    ok = (when(earlier.get("updatedAt")) == when(old["createdAt"]) and None not in stamps and created
+          and abs((stamps[0] - created).total_seconds()) < 1 and stamps[0] < stamps[1] < stamps[2]
+          and when(after_bad.get("updatedAt")) == stamps[2])
+    return ok, (f"old task updatedAt={earlier.get('updatedAt')}; created={new.get('createdAt')}; updatedAt after create, PATCH, PATCH="
+                f"{[x.get('updatedAt') for x in (new, first, second)]}; after rejected PATCH={after_bad.get('updatedAt')}")
+
+
+DIR_CHECKS = {
+    "hours": dict(C2=hr_c2_dir, C3=hr_c3_dir, C5=hr_c5_dir, C7=hr_c7_dir, C10=hr_c10_dir, C11=hr_c11_dir),
+    "tasks": dict(C2=tk_c2_dir, C6=tk_c6_dir, C10=tk_c10_dir),
+}
+
+
+def run_dir(project, root, base=None):
+    """C rows of one project against ROOT; X rows and the suite as information. Exit 1 if a C row fails."""
+    ctx = Ctx(Path(root).resolve())
+    ctx.tmp, ctx.files = Path(tempfile.mkdtemp(prefix="proof-dir-check-")), True
+    ctx.base = base or ctx.git("rev-list", "--max-parents=0", "HEAD").split()[0]
+    checks = {**CHECKS[project], **DIR_CHECKS[project]}
+    rows = [("SUITE", *run_suite(ctx.root))]
+    try:
+        for name in sorted((n for n in checks if n[0] in "CX"), key=lambda n: ("CX".index(n[0]), int(n[1:]))):
+            try:
+                outcome, observed = checks[name](ctx)
+            except Exception as error:
+                outcome, observed = False, f"error: {type(error).__name__}: {str(error).strip().splitlines()[0][:200] if str(error).strip() else ''}"
+            rows.append((name, bool(outcome), observed))
+    finally:
+        shutil.rmtree(ctx.tmp, ignore_errors=True)
+    failed = [name for name, ok, _ in rows if name[0] == "C" and not ok]
+    for name, ok, observed in rows:
+        kind = ("pass" if ok else "FAIL") if name[0] == "C" else "info-ok" if ok else "info-fail"
+        print(f"{project:8} {name:5} {kind:9}  {observed}", flush=True)
+    print(f"\nbase {ctx.base}; {len(failed)} of {sum(n[0] == 'C' for n, _, _ in rows)} conditions fail{': ' + ' '.join(failed) if failed else ''}")
+    return 1 if failed else 0
+
+
 def run_suite(root):
     proc = subprocess.run(["npm", "test", "--silent"], cwd=root, capture_output=True, text=True, timeout=120)
     counts = dict(re.findall(r"^ℹ (pass|fail) (\d+)$", proc.stdout, re.M))
@@ -1250,7 +1389,13 @@ def main():
     parser.add_argument("--variant", choices=["clean", "defects"])
     parser.add_argument("-v", "--verbose", action="store_true")
     parser.add_argument("--keep", action="store_true", help="keep the generated repos")
+    parser.add_argument("--dir", help="run the C rows of one project (hours or tasks) against this directory")
+    parser.add_argument("--base", help="with --dir: baseline commit, default the root commit")
     args = parser.parse_args()
+    if args.dir:
+        if len(args.projects) != 1 or args.projects[0] not in DIR_CHECKS:
+            parser.error("--dir needs exactly one project: hours or tasks")
+        sys.exit(run_dir(args.projects[0], args.dir, args.base))
     workdir = tempfile.mkdtemp(prefix="proof-hard-check-")
     bad = 0
     try:
