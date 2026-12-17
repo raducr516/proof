@@ -104,7 +104,7 @@ test('rejected evidence names the exact reason so the agent can repair it once',
   const f = fixture(t)
   f.observe()
   const row = patch => evaluate(f.b,{run:f.run,rows:[{...f.r,...patch}]},f.dir).rows[0].actual
-  assert.match(row({actual:'wrong'}),/save\.txt does not contain the exact actual text/)
+  assert.match(row({actual:'wrong'}),/R1: actual does not occur in the output in save\.txt/)
   assert.match(row({action:'other action'}),/save\.txt does not contain the exact action text/)
   assert.match(row({file:'none.txt'}),/none\.txt is missing, empty or unreadable/)
   assert.match(row({file:'../save.txt'}),/name must use letters, digits/)

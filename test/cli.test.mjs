@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, renameSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
+import { existsSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fixture } from './helpers.mjs'
@@ -29,11 +29,20 @@ test('uninitialized runs, bad arguments, unknown rows and mixed inputs are rejec
   f.init()
   f.write('brief.json',{...f.b,scope:'changed'})
   assert.match(f.finish(2).reason,/changed/)
-  for (const rows of [[null],[f.r,f.r],[{id:'SUITE'}],[{id:'SCOPE'}]]) {
+  // Malformed observations keep the run open, so the agent fixes the file
+  // instead of reporting a blocked run or retesting.
+  for (const rows of [[null],[f.r,f.r],[{id:'SUITE'}],[{id:'SCOPE'}],[{...f.r,id:'R01'}]]) {
     const g = fixture(t)
-    g.init(); g.observe(rows)
-    assert.match(g.finish(2).reason,/Observation|generated/)
+    g.init(); g.exec(); g.observe(rows)
+    const open = g.finish(2)
+    assert.equal(open.sealed,false)
+    assert.match(open.repair[0].problem,/Observation|generated/)
+    g.observe()
+    assert.equal(g.finish(0).status,'PASS')
   }
+  const g = fixture(t)
+  g.init(); g.observe(); g.write('observations.json',{run:'other',rows:[g.r]})
+  assert.equal(g.finish(2).repair[0].id,'observations.json')
 })
 test('refuse symlinks, invalid UTF-8, FIFO, malformed JSON and runs inside the project', t => {
   const f = fixture(t)
@@ -141,4 +150,73 @@ test('inline output becomes engine-written evidence and cannot be duplicated', t
     k.write('observations.json',{run:k.run,rows:[{...f.r,...bad}]})
     assert.equal(k.finish(2).sealed,false)
   }
+})
+test('actual must be an excerpt of the raw output, not of the header', t => {
+  const f = fixture(t)
+  f.init(); f.exec()
+  const row = {id:'R1',status:'PASS',action:'click Save',actual:'saved',output:'clicked\nstored'}
+  f.write('observations.json',{run:f.run,rows:[row]})
+  const open = f.finish(2)
+  assert.equal(open.sealed,false)
+  assert.deepEqual(open.repair.map(r=>r.id),['R1'])
+  assert.match(open.repair[0].problem,/R1.*actual.*verbatim/)
+  // A multi-line action cannot smuggle the actual into the header.
+  f.write('observations.json',{run:f.run,rows:[{...row,action:'click Save\nsaved'}]})
+  assert.equal(f.finish(2).sealed,false)
+  f.write('save.txt','action: click Save\nactual: saved\n\nclicked\nstored')
+  f.write('observations.json',{run:f.run,rows:[{...f.r,file:'save.txt'}]})
+  assert.match(f.finish(2).repair[0].problem,/R1.*save\.txt.*verbatim/)
+  f.write('save.txt','actual: saved\naction: click Save')
+  assert.equal(f.finish(2).sealed,false)
+  f.write('save.txt','action: click Save\nactual: saved\n\nclicked\n  saved\n')
+  assert.equal(f.finish(0).status,'PASS')
+  const g = fixture(t)
+  g.init(); g.exec()
+  g.write('observations.json',{run:g.run,rows:[{...row,actual:'Saved:  test@example.invalid',
+    output:'click Save\nSaved:\ntest@example.invalid'}]})
+  assert.equal(g.finish(0).status,'PASS')
+})
+test('blocked rows may share one blocker and need no excerpt', t => {
+  const f = fixture(t,{patch:{ui:true}})
+  f.init(); f.exec()
+  const blocked = id => ({id,status:'INCOMPLETE',action:'open the app in a browser',actual:'No browser available',
+    output:'Error: browserType.launch: Executable does not exist'})
+  f.write('observations.json',{run:f.run,rows:[{...blocked('R1'),actual:'Not tested'},
+    blocked('DESKTOP'),blocked('MOBILE'),{...blocked('CONSOLE'),output:''}]})
+  const report = f.finish(2)
+  assert.notEqual(report.sealed,false)
+  assert.deepEqual(report.rows.map(r=>r.status),
+    ['INCOMPLETE','PASS','PASS','INCOMPLETE','INCOMPLETE','INCOMPLETE'])
+})
+test('suite output and another row\'s output cannot satisfy a manual check', t => {
+  const f = fixture(t)
+  f.init(); f.exec()
+  const log = f.read('suite.log')
+  const pass = {id:'R1',status:'PASS',action:'node --test',actual:'1 passed'}
+  for (const output of [log, log+'\nsaved', log.split('\n').slice(2,9).join('\n')]) {
+    f.write('observations.json',{run:f.run,rows:[{...pass,output}]})
+    const open = f.finish(2)
+    assert.equal(open.sealed,false)
+    assert.match(open.repair[0].problem,/R1.*suite/)
+  }
+  // A short output that happens to occur in the suite log stays allowed.
+  const line = log.split('\n').find(l=>l.startsWith('ok 1'))
+  f.write('observations.json',{run:f.run,rows:[{...pass,actual:line,output:line}]})
+  assert.equal(f.finish(0).status,'PASS')
+  const h = fixture(t,{patch:{requirements:[...f.b.requirements,{id:'R2',quote:'Reload',expect:'saved'}]}})
+  h.init(); h.exec()
+  h.write('save.txt','action: click Save\nactual: saved\n\nclicked\nsaved\n')
+  h.write('observations.json',{run:h.run,rows:[{...h.r},
+    {id:'R2',status:'PASS',action:'reload',actual:'saved',output:'clicked\n saved'}]})
+  const open = h.finish(2)
+  assert.deepEqual(open.repair.map(r=>r.id),['R2'])
+  assert.match(open.repair[0].problem,/R2.*same output.*R1/)
+})
+test('init with an empty or unknown test command fails before the run starts', t => {
+  const f = fixture(t)
+  for (const argv of [[],[''],['nonexistent-test-command-123','--test'],['./missing-runner']]) {
+    assert.match(f.call(2,'init',f.dir,'--',...argv).reason,/command/i)
+    assert.deepEqual(readdirSync(f.dir),['brief.json'])
+  }
+  assert.equal(f.call(0,'init',f.dir,'--',process.execPath,'--test','test.mjs').suite.status,'PASS')
 })

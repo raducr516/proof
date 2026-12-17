@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { basename } from 'node:path'
+import { accessSync, constants, existsSync, statSync } from 'node:fs'
+import { basename, delimiter, join } from 'node:path'
 import { clean as scrub } from './reports.mjs'
 import { create } from './files.mjs'
 
@@ -32,8 +32,19 @@ function classify(stdout, p) {
   return ['PASS',actual]
 }
 
+// Refuse a missing command before anything is recorded, so the agent can
+// correct a typo and retry instead of sealing a blocked suite.
+export function checkCommand(argv) {
+  const [name] = argv
+  if (typeof name !== 'string' || !name.trim()) throw Error('Expected a test command after --')
+  if (process.platform === 'win32') return
+  const paths = name.includes('/') ? [name] : (process.env.PATH ?? '').split(delimiter).filter(Boolean).map(d=>join(d,name))
+  const runnable = path => { try { accessSync(path,constants.X_OK); return statSync(path).isFile() } catch { return false } }
+  if (!paths.some(runnable)) throw Error('Test command not found or not executable: '+name)
+}
+
 export function capture(dir, argv) {
-  if (!argv.length || !argv[0]) throw Error('Expected exec RUN -- command [arguments]')
+  checkCommand(argv)
   const [command,...args] = argv
   if (/^node(?:\.exe)?$/.test(basename(command)) && args.includes('--test') &&
       !args.some(a => a.startsWith('--test-reporter')))

@@ -4,7 +4,7 @@ import { bytes, create, digest, read } from './files.mjs'
 import { outside, snapshot, scope, stable } from './state.mjs'
 import { checks, text } from './contract.mjs'
 import { capture } from './capture.mjs'
-import { evaluate, verifyArtifacts } from './verdict.mjs'
+import { evaluate, squash, verifyArtifacts } from './verdict.mjs'
 import { config } from './config.mjs'
 
 const present = (dir,name) => existsSync(join(dir,name))
@@ -60,25 +60,27 @@ function fingerprint(dir) {
   return Object.fromEntries(inputs.map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
 }
 
-// Rows may carry direct output inline. Proof writes the evidence file itself,
-// so the action and actual lines always match the row. The run is still open,
-// so a repaired row simply rewrites its own file.
+// Rows may carry direct output inline. Proof writes the evidence file itself
+// with a one-line action and actual header. The evaluator only accepts an
+// actual found in the output below it. The run is still open, so a repaired
+// row simply rewrites its own file.
 function inline(dir, rows) {
-  const repair = [], seen = new Map()
+  const repair = []
   const out = rows.map(row => {
     if (typeof row?.file === 'string' && row.file.startsWith('proof-'))
       return repair.push({id:row.id,problem:'File names starting with proof- are reserved for inline output'}), row
     if (row?.output === undefined) return row
     const {output,...rest} = row
-    if (!text(output)) return repair.push({id:row.id,problem:'Inline output is empty'}), rest
+    if (!text(output)) return rest.status === 'INCOMPLETE' ? rest
+      : (repair.push({id:row.id,problem:'Inline output is empty'}), rest)
     if (rest.file !== undefined) return repair.push({id:row.id,problem:'Use either output or file, not both'}), rest
-    if (seen.has(output))
-      return repair.push({id:row.id,problem:'The same output is attached to more than one check ('+seen.get(output)+')'}), rest
-    seen.set(output,row.id)
-    const file = 'proof-'+row.id+'.txt'
     if (!/^[A-Z0-9]+$/.test(row.id)) return repair.push({id:row.id,problem:'Invalid row ID for inline output'}), rest
+    const file = 'proof-'+row.id+'.txt'
+    const content = `action: ${squash(rest.action)}\nactual: ${squash(rest.actual)}\n\n${output.replace(/\n?$/,'\n')}`
+    if (Buffer.byteLength(content) > 4 * 1024 * 1024)
+      return repair.push({id:row.id,problem:row.id+': output is over 4 MiB. Keep only the relevant part.'}), rest
     if (present(dir,file)) unlinkSync(join(dir,file))
-    create(dir,file,`action: ${rest.action ?? ''}\nactual: ${rest.actual ?? ''}\n\n${output.replace(/\n?$/,'\n')}`)
+    create(dir,file,content)
     return {...rest,file}
   })
   return {rows:out,repair}
@@ -88,8 +90,19 @@ export function finish(dir) {
   const start = current(dir)
   const source = fingerprint(dir)
   const b = read(dir,'brief.json')
-  const raw = source['observations.json'] ? read(dir,'observations.json') : {run:b.run,rows:[]}
-  const written = Array.isArray(raw?.rows) ? inline(dir,raw.rows) : {rows:raw?.rows,repair:[]}
+  const level = start.settings.level
+  const open = repair => ({run:b.run,status:'INCOMPLETE',sealed:false,
+    reason:'Evidence needs repair. The run is still open: fix only the named evidence from output already captured, then run the same command again. Do not retest.',
+    repair,rows:[]})
+  let raw
+  try {
+    // The brief passed these checks at init, so any error is in the observations.
+    raw = source['observations.json'] ? read(dir,'observations.json') : {run:b.run,rows:[]}
+    checks({...b,level},raw)
+  } catch (error) {
+    return open([{id:'observations.json',problem:error.message}])
+  }
+  const written = inline(dir,raw.rows)
   const o = {...raw,rows:written.rows}
   const controls = []
   if (source['suite.json'] || source['suite.sha256'] || present(dir,'suite.log')) {
@@ -100,17 +113,15 @@ export function finish(dir) {
       throw Error('Mismatched suite capture')
     controls.push(record.suite)
   }
-  const draft = evaluate({...b,level:start.settings.level},o,dir,controls)
+  const draft = evaluate({...b,level},o,dir,controls)
   const flagged = new Set(written.repair.map(r=>r.id))
   const repair = [...written.repair,
     ...draft.rows.filter(r=>r.repair && !flagged.has(r.id)).map(r=>({id:r.id,problem:r.actual}))]
-  if (repair.length) return {run:b.run,status:'INCOMPLETE',sealed:false,
-    reason:'Evidence needs repair. The run is still open: fix only the named evidence from output already captured, then run the same command again. Do not retest.',
-    repair,rows:[]}
+  if (repair.length) return open(repair)
   const file = 'scope.log'
   const sha256 = create(dir,file,start.scope.action+'\n'+start.scope.actual+'\n')
   controls.push({...start.scope,file,sha256})
-  const report = evaluate({...b,level:start.settings.level},o,dir,controls)
+  const report = evaluate({...b,level},o,dir,controls)
   for (const row of report.rows) delete row.repair
   report.settings = start.settings
   report.startedAt = start.startedAt

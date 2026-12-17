@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { config } from './config.mjs'
+import { checkCommand } from './capture.mjs'
 import { checkExport, compare, directory, execute, finish, init, replay } from './run.mjs'
 
 function flags(args, allowed) {
@@ -23,6 +24,7 @@ async function main([command,...args]) {
     const dir = directory(args.shift())
     const split = args.indexOf('--')
     const argv = split < 0 ? [] : args.splice(split).slice(1)
+    if (split >= 0) checkCommand(argv)
     const started = init(dir,flags(args,['--no-git']).has('--no-git'))
     if (split < 0) return started
     const suite = execute(dir,argv)

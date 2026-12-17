@@ -1,0 +1,24 @@
+(version 1)
+; Case D: the agent runs without any browser engine. Everything else stays
+; allowed, so the agent, git, node, python3 and loopback HTTP still work.
+; Usage: sandbox-exec -f eval/no-browser.sb COMMAND [ARGS]
+(allow default)
+
+; Playwright's browser cache, wherever it lives. It is not moved or renamed.
+(deny file-read* process-exec (regex #"/ms-playwright(/|$)"))
+
+; Browser binaries, including ones downloaded elsewhere.
+(deny process-exec
+  (regex #"/(Google Chrome|Google Chrome for Testing|Chromium|chrome|chromium|chromium-browser|headless_shell|chrome-headless-shell|firefox|Firefox|Safari|safaridriver)$"))
+
+; The WebKit framework works in any process by looking up its helper services.
+(deny mach-lookup
+  (global-name-regex #"^com\.apple\.WebKit\.")
+  (xpc-service-name-regex #"^com\.apple\.WebKit\."))
+
+; Ways to build or script a browser. The toolchain resolves swift and swiftc
+; to swift-frontend and swift-driver. `open` would start the user's own
+; browser outside this sandbox through LaunchServices.
+(deny process-exec
+  (regex #"/(swift|swiftc|swift-frontend|swift-driver|osascript)$")
+  (literal "/usr/bin/open"))
