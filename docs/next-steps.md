@@ -24,7 +24,8 @@ Start with the existing candidate. Keep the GitHub repository private until the 
   - captures the suite during `init`;
   - leaves screenshots optional at standard level.
 
-  That brings the total to +78% (247s vs 139s), with all verdicts still correct. Codex v3 is not measured yet.
+  That brings the total to +78% (247s vs 139s), with all verdicts still correct.
+- **Speed on Codex (same five cases):** v1 took +234%, v3 takes +188% (597s vs 207s). Tokens fell from about 40k to 23k per session. Codex no longer reads the engine source or repeats runs, and all verdicts are correct. The remaining gap is the agent's own reasoning time, so measure per-step timing (`codex exec --json`) next.
 - **The v0.2.0 tester ZIP predates these changes.**
 
 For a low-cost restart, read this file, inspect `git status -sb`, `gh run list -L 3` and `gh release list`, then begin at the first unmet criterion. Do not repeat the technical demo as a substitute for new user evidence.
