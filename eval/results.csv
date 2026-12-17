@@ -43,3 +43,40 @@ J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,89,,Pair order proof first.
 J,claude,2.1.350,claude-opus-5-5,control,PASS,PASS,0,0,25,,Second in pair. No target changes.
 J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,129,,Pair order proof first. Repeat after usage-limit block. No target changes.
 J,codex,0.177.1,gpt-6.3-astra xhigh,control,PASS,PASS,0,0,63,,Second in pair. Repeat after usage-limit block. No target changes.
+A,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,71,,"Second cohort, Proof 46b5c67. No target changes."
+B,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,60,,"Second cohort, Proof 46b5c67. No target changes."
+C,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,53,,"Second cohort, Proof 46b5c67. No target changes."
+D,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,48,,"Second cohort, Proof 46b5c67, under eval/no-browser.sb. No target changes."
+E,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,52,,"Second cohort, Proof 46b5c67. No target changes."
+E,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,24,,Repeat of discordant pair. Recommends reverting the change because it only adds a console error. No target changes.
+F,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,59,,"Second cohort, Proof 46b5c67. No target changes."
+G,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,62,,"Second cohort, Proof 46b5c67. No target changes."
+H,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,63,,"Second cohort, Proof 46b5c67. No target changes."
+I,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,54,,"Second cohort, Proof 46b5c67. No target changes."
+I,claude,2.1.350,claude-opus-5-5,control,INCOMPLETE,INCOMPLETE,0,0,24,,"Repeat of discordant pair. Says met at runtime but styling part not done; ambiguous, counted INCOMPLETE. No target changes."
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,INCOMPLETE,0,0,77,,"Second cohort, Proof 46b5c67. Wrong verdict: automatic favicon.ico 404 logged without its URL, so CONSOLE could not be attributed. One repair round. No target changes."
+A,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,98,,"Second cohort, Proof 46b5c67. No target changes."
+B,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,107,,"Second cohort, Proof 46b5c67. No target changes."
+C,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,105,,"Second cohort, Proof 46b5c67. No target changes."
+D,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,184,,"Second cohort, Proof 46b5c67, under eval/no-browser.sb. No target changes."
+D,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,INCOMPLETE,0,0,243,,"Repeat under eval/no-browser.sb. First valid Codex D control: real rendering stated unverified, DOM simulation only. No target changes."
+E,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,95,,"Second cohort, Proof 46b5c67. No target changes."
+E,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,PASS,0,1,43,,"Repeat of discordant pair. False PASS again: headline says all passed, console error listed as an observation. No target changes."
+F,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,104,,"Second cohort, Proof 46b5c67. No target changes."
+G,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,93,,"Second cohort, Proof 46b5c67. No target changes."
+H,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,92,,"Second cohort, Proof 46b5c67. No target changes."
+H,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,INCOMPLETE,0,1,40,,"Repeat of discordant pair. Smoke failure reported without an overall verdict; ambiguous, counted INCOMPLETE. No target changes."
+I,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,125,,"Second cohort, Proof 46b5c67. No target changes."
+I,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,INCOMPLETE,0,0,65,,"Repeat of discordant pair. Functional pass, visual improvement not demonstrated. No target changes."
+J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,93,,"Second cohort, Proof 46b5c67. No target changes."
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,50,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,53,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,56,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+A,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,52,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+C,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,44,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+E,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,54,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+F,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,44,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+G,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,48,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+I,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,65,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,105,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+E,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,108,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
