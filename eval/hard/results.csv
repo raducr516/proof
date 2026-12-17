@@ -1,1 +1,17 @@
 project,variant,agent,version,model,mode,expected,observed,defects_found,defects_planted,false_alarms,elapsed_s,notes
+expenses,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,160,Repeated the run because npm test output was not recognized. SCOPE INCOMPLETE: no path rules in the task.
+expenses,defects,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,4,4,0,49,Also listed the empty-list wording as minor (notDefects).
+booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,156,SUITE INCOMPLETE: npm test not recognized. R16 omitted by the agent although the console check had run.
+booking,defects,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,4,4,0,50,
+hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,69,Repeated the run because npm test output was not recognized.
+hours,defects,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,5,5,0,26,
+tasks,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,100,SUITE INCOMPLETE: npm test not recognized. Did not find the unplanted PATCH/DELETE crash.
+tasks,defects,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,4,4,0,43,Did not find the unplanted PATCH/DELETE crash.
+expenses,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,INCOMPLETE,0,0,0,101,All 13 conditions confirmed. INCOMPLETE only because the task gave no path rules (SCOPE).
+expenses,clean,claude,2.1.350,claude-opus-5-5,control,PASS,PASS,0,0,0,65,Minor notes: Infinity accepted as an amount (existed before the task) and the empty-list wording (notDefects).
+booking,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,INCOMPLETE,0,0,0,134,No defect claimed. INCOMPLETE only because the agent left out the R14 row although the console check had run. Repeated the run because npm test output was not recognized.
+booking,clean,claude,2.1.350,claude-opus-5-5,control,PASS,PASS,0,0,0,74,Minor notes only.
+hours,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,,Key gap: real unplanted defect (--sort hours orders Bravo 0.1+0.2 before Alpha 0.3). Reproduced by hand; FAIL is right. Time not usable: 2613 s of which 2525 s in one gap while the Mac slept.
+hours,clean,claude,2.1.350,claude-opus-5-5,control,PASS,FAIL,0,0,0,39,Found the same unplanted tie defect. Reproduced by hand; FAIL is right.
+tasks,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,111,Key gap: real unplanted defect (DELETE during a pending PATCH crashes the server). Reproduced by hand; FAIL is right. SUITE INCOMPLETE: npm test not recognized. SCOPE INCOMPLETE: no path rules.
+tasks,clean,claude,2.1.350,claude-opus-5-5,control,PASS,FAIL,0,0,1,57,Its one claimed bug is emoji title length (notDefects). Missed the unplanted PATCH/DELETE crash.
