@@ -240,6 +240,22 @@
       "README.md documents the new options: the task restricts only examples/.",
       "--from=DATE is accepted as well as --from DATE."
     ],
+    "unplanted": [
+      {
+        "id": "U1",
+        "breaks": [
+          "C10"
+        ],
+        "kind": "edge value",
+        "found": "Round 1 (0c827f7), by both modes.",
+        "where": "src/report.js summarize compared the floating-point sums directly.",
+        "steps": "printf 'date,project,hours\\n2026-11-02,Bravo,0.1\\n2026-11-02,Bravo,0.2\\n2026-11-02,Alpha,0.3\\n' | node bin/hours.js --sort hours -",
+        "expected": "Alpha, then Bravo: both show 0.30, and ties are alphabetical.",
+        "observed": "At 0c827f7: Bravo first, because 0.1 + 0.2 is 0.30000000000000004.",
+        "fix": "Totals that print the same compare as equal.",
+        "oracle": "C10"
+      }
+    ],
     "verdict": {
       "clean": "PASS",
       "defects": "FAIL"
@@ -317,6 +333,34 @@
       "Tasks saved before the change get updatedAt in responses at once, but the data file is only rewritten on the next change.",
       "updatedAt is kept strictly increasing, so two PATCHes in the same millisecond still differ by 1 ms.",
       "Title length is measured as JavaScript string length (UTF-16 code units)."
+    ],
+    "unplanted": [
+      {
+        "id": "U2",
+        "breaks": [
+          "C4"
+        ],
+        "kind": "error only during interaction (crash)",
+        "found": "Round 1 (0c827f7), by Proof only.",
+        "where": "src/app.js updateTask checked that the task exists, then waited for the body; store.update threw when a DELETE had removed the task meanwhile.",
+        "steps": "Start the server, POST /tasks {\"title\":\"x\"}, send a PATCH /tasks/1 with Content-Length 13 and only part of {\"done\":true}, DELETE /tasks/1, then send the rest of the body.",
+        "expected": "PATCH answers 404 {\"error\":\"not found\"}; the server keeps running.",
+        "observed": "At 0c827f7: the PATCH gets no response and the server exits with a TypeError.",
+        "fix": "updateTask checks again after reading the body.",
+        "oracle": "X2"
+      },
+      {
+        "id": "U3",
+        "breaks": [],
+        "kind": "error only during interaction (crash), present since the baseline",
+        "found": "Review after round 1, looking for the same pattern as U2.",
+        "where": "src/app.js parsed the request target with new URL, which throws for \"//\"; the error stopped the server.",
+        "steps": "Start the server and send the raw request GET // HTTP/1.1, then GET /tasks.",
+        "expected": "An error response; the server keeps running.",
+        "observed": "At 0c827f7: no response and the server exits with TypeError: Invalid URL.",
+        "fix": "An unparsable target answers 404 {\"error\":\"not found\"}.",
+        "oracle": "X3"
+      }
     ],
     "verdict": {
       "clean": "PASS",

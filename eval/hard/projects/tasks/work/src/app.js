@@ -73,12 +73,20 @@ async function updateTask(req, res, store, id) {
     if (typeof body.done !== 'boolean') return send(res, 400, { error: 'done must be true or false' });
     changes.done = body.done;
   }
+  // The task may have been deleted while the body was arriving.
+  if (!store.get(id)) return send(res, 404, { error: 'not found' });
   send(res, 200, store.update(id, changes));
 }
 
 export function createHandler(store) {
   return async (req, res) => {
-    const url = new URL(req.url, 'http://localhost');
+    // A target such as "//" is not a valid URL; an error here would stop the server.
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+    } catch {
+      return send(res, 404, { error: 'not found' });
+    }
     const match = /^\/tasks\/(\d+)$/.exec(url.pathname);
     const id = match && Number(match[1]);
 

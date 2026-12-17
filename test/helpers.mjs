@@ -28,13 +28,17 @@ export function fixture(t, { git = true, patch = {}, suite = '' } = {}) {
     allowedPaths:['app.mjs'], requirements:[{ id:'R1', quote:'Save', expect:'saved' }], ...patch }
   const r = { id:'R1', status:'PASS', action:'click Save', actual:'saved', file:'save.txt' }
   write('brief.json',b)
-  const observe = (rows = [r]) => {
-    write('observations.json',{run, rows})
+  const observe = (rows = [r], extra = {}) => {
+    write('observations.json',{run, rows, ...extra})
     write('save.txt','click Save\nsaved')
   }
+  // Variables a test sets for the Proof process and the suites it runs.
+  const extra = {}
   function call(code, ...args) {
     const env = {...process.env, HOME:home, PROOF_CHROME:'/missing-chrome'}
     delete env.NODE_TEST_CONTEXT
+    delete env.NODE_OPTIONS
+    Object.assign(env,extra)
     const p = spawnSync(process.execPath, [cli,...args], {cwd, env, encoding:'utf8',timeout:15000})
     assert.ifError(p.error)
     assert.equal(p.status,code,p.stdout+p.stderr)
@@ -44,5 +48,5 @@ export function fixture(t, { git = true, patch = {}, suite = '' } = {}) {
   const exec = (code = 0) => call(code,'exec',dir,'--',process.execPath,'--test','test.mjs')
   const finish = (code, ...args) => call(code,dir,'--no-pdf',...args)
   const read = name => readFileSync(join(dir,name),'utf8')
-  return {cwd,home,dir,run,write,source,vcs,b,r,observe,call,init,exec,finish,read}
+  return {cwd,home,dir,run,write,source,vcs,b,r,observe,call,init,exec,finish,read,env:extra}
 }

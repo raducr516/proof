@@ -82,7 +82,7 @@ test('diff only calls a fix when criteria are unchanged', t => {
   g.init(); g.exec(); g.observe(); g.finish(0)
   assert.equal(g.call(0,'diff',f.dir,g.dir).changes[0].change,'FAIL → PASS')
   const h = fixture(t,{patch:{requirements:[{id:'R1',quote:'Delete',expect:'deleted'}]}})
-  h.init(); h.observe([]); h.finish(2)
+  h.init(); h.exec(); h.observe([{id:'R1',status:'INCOMPLETE',actual:'Not checked'}]); h.finish(2)
   assert.equal(g.call(2,'diff',f.dir,h.dir).changes[0].change,'criteria changed')
 })
 test('replay refuses exports after a sealed run moves inside the project', t => {
@@ -219,4 +219,45 @@ test('init with an empty or unknown test command fails before the run starts', t
     assert.deepEqual(readdirSync(f.dir),['brief.json'])
   }
   assert.equal(f.call(0,'init',f.dir,'--',process.execPath,'--test','test.mjs').suite.status,'PASS')
+})
+test('an omitted row keeps the run open until it is added or marked incomplete', t => {
+  const b = patch => ({patch:{requirements:[{id:'R1',quote:'Save',expect:'saved'},{id:'R2',quote:'Reload',expect:'kept'}],...patch}})
+  const f = fixture(t,b())
+  f.init(); f.exec(); f.observe([{...f.r,status:'FAIL'}])
+  // Even a real failure does not seal while a check has no row.
+  const open = f.finish(2)
+  assert.equal(open.sealed,false)
+  assert.deepEqual(open.repair.map(r=>r.id),['R2'])
+  assert.match(open.repair[0].problem,/R2: no row.*INCOMPLETE/)
+  assert.match(open.reason,/INCOMPLETE with the reason/)
+  assert.ok(!existsSync(join(f.dir,'report.json')) && !existsSync(join(f.dir,'scope.log')))
+  // An explicit blocker always seals, and it never passes.
+  f.observe([{...f.r,status:'FAIL'},{id:'R2',status:'INCOMPLETE',actual:'Reload not checked: no browser'}])
+  const sealed = f.finish(1)
+  assert.equal(sealed.rows.find(r=>r.id==='R2').actual,'Reload not checked: no browser')
+  // A blocked row without a reason seals as well, so the run cannot stay open for lack of one.
+  const g = fixture(t,b())
+  g.init(); g.exec(); g.observe([f.r,{id:'R2',status:'INCOMPLETE'}])
+  assert.equal(g.finish(2).rows.find(r=>r.id==='R2').actual,'Missing blocker')
+  // Adding the row from captured output can still reach PASS.
+  const h = fixture(t,b())
+  h.init(); h.exec(); h.observe()
+  assert.equal(h.finish(2).sealed,false)
+  h.write('reload.txt','reload\nkept')
+  h.observe([h.r,{id:'R2',status:'PASS',action:'reload',actual:'kept',file:'reload.txt'}])
+  assert.equal(h.finish(0).status,'PASS')
+})
+test('missing observations or suite keep the run open, an ambiguous omission seals', t => {
+  const f = fixture(t,{patch:{ui:true}})
+  f.init()
+  assert.deepEqual(f.finish(2).repair.map(r=>r.id),['R1','SUITE','DESKTOP','MOBILE','CONSOLE'])
+  f.observe([{...f.r,status:'INCOMPLETE',actual:'No browser'},
+    ...['DESKTOP','MOBILE','CONSOLE'].map(id=>({id,status:'INCOMPLETE',actual:'No browser'}))])
+  assert.match(f.finish(2).repair[0].problem,/exec.*suiteBlocker/)
+  f.observe([{...f.r,status:'INCOMPLETE',actual:'No browser'},
+    ...['DESKTOP','MOBILE','CONSOLE'].map(id=>({id,status:'INCOMPLETE',actual:'No browser'}))],{suiteBlocker:'No test command'})
+  assert.equal(f.finish(2).rows.find(r=>r.id==='SUITE').actual,'No test command')
+  const g = fixture(t,{patch:{requirements:[{id:'R1',quote:'Fast',expect:'No threshold given',ambiguous:true}]}})
+  g.init(); g.exec(); g.observe([])
+  assert.match(g.finish(2).rows[0].actual,/Unresolved criterion/)
 })

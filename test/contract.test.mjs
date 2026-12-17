@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { checks } from '../skills/proof/scripts/contract.mjs'
 
 const r = { id: 'R1', quote: 'Păstrează adresa', expect: 'Adresa rămâne după reload' }
-const b = { run: 'a', ui: true, base: null, scope: 'Doar formularul', requirements: [r] }
+const b = { run: 'a', ui: true, base: null, scope: 'Doar formularul', noPathLimits: true, requirements: [r] }
 const o = { run: 'a', rows: [] }
 
 test('UI include controalele chiar când lipsesc observațiile', () => {
@@ -67,5 +67,5 @@ test('profile controls cannot suppress UI checks, paths are literal', () => {
   }
   assert.deepEqual(checks({...b,level:'deep'},o).slice(-2).map(r=>r.id),['NETWORK','OVERFLOW'])
   for (const rule of ['','../app','/tmp','*','src/','a//b','./file'])
-    assert.throws(()=>checks({...b,allowedPaths:[rule]},o))
+    assert.throws(()=>checks({...b,noPathLimits:undefined,allowedPaths:[rule]},o),/path rules/)
 })

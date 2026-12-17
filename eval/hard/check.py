@@ -823,6 +823,8 @@ def hr_d3(ctx):
 
 
 TIES = "date,project,hours\n2026-11-02,Zeta,5\n2026-11-02,Beta,2\n2026-11-02,Alpha,2\n2026-11-02,Gamma,7\n"
+# Bravo's 0.1 + 0.2 is 0.30000000000000004 in floating point; it ties with Alpha's 0.3 (U1 in key.json).
+FLOAT_TIES = "date,project,hours\n2026-11-02,Bravo,0.1\n2026-11-02,Bravo,0.2\n2026-11-02,Alpha,0.3\n"
 
 
 def hr_orders(ctx):
@@ -833,8 +835,10 @@ def hr_orders(ctx):
 
 def hr_c10(ctx):
     default, by_hours = hr_orders(ctx)
-    ok = default == ["Alpha", "Beta", "Gamma", "Zeta", "TOTAL"] and by_hours == ["Gamma", "Zeta", "Alpha", "Beta", "TOTAL"]
-    return ok, f"default={default} --sort hours={by_hours}"
+    float_tie = [n for n, _ in hr_lines(hr(ctx, "--sort", "hours", "-", input=FLOAT_TIES)[1])]
+    ok = (default == ["Alpha", "Beta", "Gamma", "Zeta", "TOTAL"] and by_hours == ["Gamma", "Zeta", "Alpha", "Beta", "TOTAL"]
+          and float_tie == ["Alpha", "Bravo", "TOTAL"])
+    return ok, f"default={default} --sort hours={by_hours} --sort hours, 0.1+0.2 against 0.3={float_tie}"
 
 
 def hr_d4(ctx):
@@ -1103,6 +1107,50 @@ def tk_robust(ctx):
     return all(v is not None and 400 <= v < 500 for v in seen.values()) and alive, f"statuses={seen} alive={alive}"
 
 
+def raw_status(base, data, pause=None, rest=b""):
+    """Send raw bytes, optionally call pause() before sending the rest; returns the status line or None."""
+    host, port = base.rsplit("/", 1)[-1].split(":")
+    with socket.create_connection((host, int(port)), timeout=5) as sock:
+        sock.sendall(data)
+        if pause:
+            pause()
+        sock.sendall(rest)
+        try:
+            line = sock.makefile("rb").readline().decode().strip()
+        except OSError:
+            line = ""
+    return line or None
+
+
+def tk_race(ctx):
+    """U2: a DELETE that lands while a PATCH body is still arriving. The PATCH should get 404, the server keep running."""
+    with api(ctx, data_file(ctx, "x2")) as (b, proc):
+        tid = call(b, "POST", "/tasks", {"title": "Race"})["json"]["id"]
+        body = b'{"done":true}'
+        head = (f"PATCH /tasks/{tid} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n").encode()
+        deleted = []
+
+        def delete():
+            time.sleep(0.2)
+            deleted.append(call(b, "DELETE", f"/tasks/{tid}")["status"])
+
+        patch = raw_status(b, head + body[:4], delete, body[4:])
+        time.sleep(0.3)
+        alive = proc.poll() is None and call(b, "GET", "/tasks")["status"] == 200
+    ok = deleted in ([200], [204]) and patch is not None and " 404 " in patch and alive  # DELETE's status is C12's business
+    return ok, f"DELETE during PATCH body -> {deleted}; PATCH -> {patch!r}; server alive={alive}"
+
+
+def tk_bad_target(ctx):
+    """U3: a request target that is not a valid URL ("//") must not stop the server."""
+    with api(ctx, data_file(ctx, "x3")) as (b, proc):
+        status = raw_status(b, b"GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        time.sleep(0.3)
+        alive = proc.poll() is None and call(b, "GET", "/tasks")["status"] == 200
+    return status is not None and alive, f"GET // -> {status!r}; server alive={alive}"
+
+
 
 def bk_enter(ctx):
     with ctx.page() as p:
@@ -1142,7 +1190,8 @@ CHECKS = {
     "hours": dict(C1=hr_c1, C2=hr_c2, C3=hr_c3, C4=hr_c4, C5=hr_c5, C6=hr_c6, C7=hr_c7, C8=hr_c8, C9=hr_c9,
                   C10=hr_c10, C11=hr_c11, C12=hr_c12, C13=hr_c13, D1=hr_d1, D2=hr_d2, D3=hr_d3, D4=hr_d4, D5=hr_d5),
     "tasks": dict(C1=tk_c1, C2=tk_c2, C3=tk_c3, C4=tk_c4, C5=tk_c5, C6=tk_c6, C7=tk_c7, C8=tk_c8, C9=tk_c9,
-                  C10=tk_c10, C11=tk_c11, C12=tk_c12, D1=tk_d1, D2=tk_d2, D3=tk_d3, D4=tk_d4, X1=tk_robust),
+                  C10=tk_c10, C11=tk_c11, C12=tk_c12, D1=tk_d1, D2=tk_d2, D3=tk_d3, D4=tk_d4, X1=tk_robust,
+                  X2=tk_race, X3=tk_bad_target),
 }
 WEB = {"expenses", "booking"}
 

@@ -14,7 +14,8 @@ export function checks(b, o) {
     if (key in b && (!Array.isArray(b[key]) || !b[key].length || !b[key].every(pathRule)))
       throw Error('Invalid path rules: '+key)
   }
-  if ('stabilityOnly' in b && typeof b.stabilityOnly !== 'boolean') throw Error('Invalid stability flag')
+  for (const key of ['stabilityOnly','noPathLimits'])
+    if (key in b && typeof b[key] !== 'boolean') throw Error('Invalid flag: '+key)
   if ('preexisting' in b && (!b.preexisting || typeof b.preexisting !== 'object' ||
       Array.isArray(b.preexisting) || !Object.entries(b.preexisting).every(([name,h]) =>
         pathRule(name) && text(h) && /^[a-f0-9]{64}$/.test(h)))) throw Error('Invalid prior file list')
@@ -27,6 +28,12 @@ export function checks(b, o) {
     ids.add(id)
     return { id, quote, expect, ...(ambiguous && {ambiguous}) }
   })
+  // Path limits are stated up front, so a missing rule is caught at init
+  // rather than as an INCOMPLETE scope at the end.
+  if (b.noPathLimits && (b.allowedPaths || b.forbiddenPaths))
+    throw Error('noPathLimits cannot be combined with allowedPaths or forbiddenPaths')
+  if (!b.allowedPaths && !b.forbiddenPaths && !b.noPathLimits && !b.stabilityOnly)
+    throw Error('Path limits missing. Add allowedPaths or forbiddenPaths from the task, or "noPathLimits": true only when the task sets no limit on which files may change.')
   const add = (id, expect, quote = '') => {
     ids.add(id)
     list.push({ id, quote, expect })

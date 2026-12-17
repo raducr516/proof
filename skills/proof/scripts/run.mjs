@@ -46,18 +46,39 @@ function current(dir) {
   return start
 }
 
+// A suite record is the capture plus a receipt holding its digest. Both are
+// bound to this run and to its initial record.
+function receipt(dir, name, run) {
+  if (bytes(join(dir,name+'.sha256')).toString() !== hash(dir,name+'.json'))
+    throw Error('Suite record changed')
+  const record = read(dir,name+'.json')
+  if (record.run!==run || record.start!==hash(dir,'start.json') || record.suite?.id!=='SUITE')
+    throw Error('Mismatched suite capture')
+  return record.suite
+}
+
+const RETRY = ['suite-retry.json','suite-retry.sha256','suite-retry.log']
+
+// The suite runs once. A second capture is allowed only when the first is
+// marked retry: it exited 0 in an unrecognized format, or the reporter Proof
+// added stopped the script. The report keeps both.
 export function execute(dir,argv) {
   const start = current(dir)
-  if (present(dir,'suite.json') || present(dir,'suite.log')) throw Error('Suite already captured')
-  const suite = capture(dir,argv)
-  const receipt = create(dir,'suite.json',{run:start.run,start:hash(dir,'start.json'),suite})
-  create(dir,'suite.sha256',receipt)
+  const again = present(dir,'suite.json') || present(dir,'suite.log')
+  const first = again && present(dir,'suite.json') && receipt(dir,'suite',start.run)
+  if (again && (!first.retry || RETRY.some(name=>present(dir,name)))) throw Error('Suite already captured')
+  const name = again ? 'suite-retry' : 'suite'
+  const suite = capture(dir,argv,name+'.log')
+  create(dir,name+'.sha256',create(dir,name+'.json',{run:start.run,start:hash(dir,'start.json'),suite}))
   return suite
 }
 
 const inputs = ['start.json','start.sha256','brief.json','observations.json','suite.json','suite.sha256']
+// Retry records join the fingerprint only when present, so reports sealed
+// before retries existed still replay.
 function fingerprint(dir) {
-  return Object.fromEntries(inputs.map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
+  return Object.fromEntries([...inputs,...RETRY.slice(0,2).filter(name=>present(dir,name))]
+    .map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
 }
 
 const limit = 4 * 1024 * 1024
@@ -104,7 +125,7 @@ export function finish(dir) {
   const b = read(dir,'brief.json')
   const level = start.settings.level
   const open = repair => ({run:b.run,status:'INCOMPLETE',sealed:false,
-    reason:'Evidence needs repair. The run is still open: fix only the named evidence from output already captured, then run the same command again. Do not retest.',
+    reason:'Evidence needs repair. The run is still open: fix only the named items from output already captured, then run the same command again. Do not retest. A check you cannot support gets status INCOMPLETE with the reason as actual.',
     repair,rows:[]})
   let raw
   try {
@@ -118,17 +139,18 @@ export function finish(dir) {
   const o = {...raw,rows:written.rows,log:written.log}
   const controls = []
   if (source['suite.json'] || source['suite.sha256'] || present(dir,'suite.log')) {
-    if (bytes(join(dir,'suite.sha256')).toString() !== source['suite.json'])
-      throw Error('Suite record changed')
-    const record = read(dir,'suite.json')
-    if (record.run!==b.run || record.start!==source['start.json'] || record.suite?.id!=='SUITE')
-      throw Error('Mismatched suite capture')
-    controls.push(record.suite)
+    const first = receipt(dir,'suite',b.run)
+    if (RETRY.some(name=>present(dir,name))) {
+      if (!first.retry) throw Error('Mismatched suite capture')
+      const {id,retry,...earlier} = first
+      controls.push({...receipt(dir,'suite-retry',b.run),earlier})
+    } else controls.push(first)
   }
   const draft = evaluate({...b,level},o,dir,controls)
   const flagged = new Set(written.repair.map(r=>r.id))
   const repair = [...written.repair,
-    ...draft.rows.filter(r=>r.repair && !flagged.has(r.id)).map(r=>({id:r.id,problem:r.actual}))]
+    // SCOPE is generated only when the run seals, so the draft lacks it.
+    ...draft.rows.filter(r=>r.repair && r.id !== 'SCOPE' && !flagged.has(r.id)).map(r=>({id:r.id,problem:r.actual}))]
   if (repair.length) return open(repair)
   const file = 'scope.log'
   const sha256 = create(dir,file,start.scope.action+'\n'+start.scope.actual+'\n')

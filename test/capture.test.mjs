@@ -14,7 +14,7 @@ test('a skipped suite never passes, even with exit code zero', t => {
 })
 test('capture real failure, preserve log and prevent overwriting', t => {
   const f = fixture(t,{suite:"import test from 'node:test'; test('one',()=>{throw Error('wrong')})"})
-  f.init(); f.exec(1); f.exec(2)
+  f.init(); f.exec(1); f.exec(2); f.observe()
   assert.equal(f.finish(1).rows.find(r=>r.id==='SUITE').exitCode,1)
   assert.match(f.read('suite.log'),/wrong/)
 })
@@ -23,6 +23,11 @@ test('no shell evaluation, unrecognized zero, missing command and empty suite ar
     ['nonexistent-test-command-123'],[process.execPath,'--test','--test-name-pattern=missing','test.mjs']]) {
     const f = fixture(t)
     f.init(); f.call(2,'exec',f.dir,'--',...args); f.observe()
+    if (args[0].startsWith('nonexistent')) {
+      // Nothing was captured, so the run stays open until exec or a blocker.
+      assert.deepEqual(f.finish(2).repair.map(r=>r.id),['SUITE'])
+      f.observe([f.r],{suiteBlocker:'No test command available'})
+    }
     assert.equal(f.finish(2).rows.find(r=>r.id==='SUITE').status,'INCOMPLETE')
     assert.equal(existsSync(join(f.cwd,'marker')),false)
   }

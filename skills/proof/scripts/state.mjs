@@ -100,7 +100,7 @@ export function scope(b, state) {
     (b.allowedPaths && !b.allowedPaths.some(rule => matches(file,rule))))
   const detail = 'Base '+base+'; changes '+JSON.stringify([...changed])+'; prior '+JSON.stringify(excluded)
   if (out.length) return result('FAIL','Outside scope '+JSON.stringify(out)+'. '+detail)
-  if (!b.allowedPaths && !b.forbiddenPaths && changed.size)
+  if (!b.allowedPaths && !b.forbiddenPaths && !b.noPathLimits && changed.size)
     return result('INCOMPLETE','No path rules supplied. '+detail)
-  return result('PASS',detail)
+  return result('PASS',(b.noPathLimits ? 'The task states no path limits. ' : '')+detail)
 }

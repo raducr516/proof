@@ -189,6 +189,7 @@ function details(row, notes) {
     ['Request', row.quote],
     ['Action', row.action],
     ['Exit code', row.exitCode],
+    ['Earlier attempt', row.earlier && [row.earlier.action, 'exit ' + row.earlier.exitCode, row.earlier.actual, row.earlier.file].join(' · ')],
     ['Files', [where(row), row.screenshot].filter(Boolean).join(' · ')],
     ...(notes.get(row) ?? []).map(note => ['Evidence', note])
   ].filter(([, value]) => value != null && value !== '')

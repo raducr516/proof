@@ -106,8 +106,13 @@ function locate(log, {id, actual}, ids) {
     : `${id}: actual does not occur in the log. Copy the decisive line verbatim as actual, or omit actual and print a line that starts with ${id}.`}
 }
 
+// An omitted row keeps the run open. The agent adds it from output already
+// captured, or as INCOMPLETE with the reason, which always seals.
 function observed(dir, row, check, reused, place) {
-  if (!row) return invalid('Check omitted')
+  if (!row && check.ambiguous) return invalid('Unresolved criterion: '+check.expect)
+  if (!row) return repairable(check.id === 'SUITE'
+    ? 'No suite captured. Run the suite with exec, or explain in suiteBlocker why it cannot run.'
+    : `${check.id}: no row. Add it from output already captured, or mark it INCOMPLETE with the reason as actual.`)
   const {status,action,file,screenshot} = row
   const actual = place?.actual ?? row.actual
   const partial = { ...(text(action) && {action}) }
@@ -132,10 +137,12 @@ export function evaluate(b, o, dir, controls = []) {
   const list = checks(b,o)
   // Primary evidence must be unique. A repeated attachment is decorative
   // when independent logs already establish each outcome.
-  const primary = new Map(controls.map(r=>[r.sha256,r.file]))
+  // An earlier suite attempt is generated evidence like the suite itself.
+  const generated = controls.flatMap(r => r.earlier ? [r,r.earlier] : [r])
+  const primary = new Map(generated.map(r=>[r.sha256,r.file]))
   const reused = new Map()
   const share = name => reused.set(name,`Evidence file ${name} is attached to more than one check or repeats another file`)
-  share('suite.log'); share('scope.log')
+  share('suite.log'); share('suite-retry.log'); share('scope.log')
   const attachments = new Set()
   for (const {file} of o.rows) {
     // Inline files are compared by output below, so only the later copy is named.
@@ -152,7 +159,7 @@ export function evaluate(b, o, dir, controls = []) {
   // and generated logs cannot back a manual claim. A log starts with its action
   // and actual lines. Blocked rows may share one blocker, and a single line
   // that also occurs in a log stays allowed.
-  const logs = controls.map(r=>evidence(dir,r.file)).filter(e=>e?.lines)
+  const logs = generated.map(r=>evidence(dir,r.file)).filter(e=>e?.lines)
   const copied = e => logs.some(log => (e.lines.length > 1 && log.output.includes(e.output)) ||
     (log.lines.length > 3 && e.output.includes(log.lines.slice(2).join(' '))))
   const shared = text(o.log) ? evidence(dir,o.log,true) : undefined
@@ -200,9 +207,10 @@ export function evaluate(b, o, dir, controls = []) {
   const rows = list.map(check => {
     const auto = controls.find(r=>r.id===check.id)
     if (auto) {
-      if (!auto.sha256 || proof(dir,auto.file)!==auto.sha256)
-        throw Error('Invalid or changed '+check.id+' evidence')
-      return {...check,...auto}
+      for (const r of [auto,auto.earlier].filter(Boolean))
+        if (!r.sha256 || proof(dir,r.file)!==r.sha256) throw Error('Invalid or changed '+check.id+' evidence')
+      const {retry,...result} = auto
+      return {...check,...result}
     }
     if (check.id==='SUITE' && text(o.suiteBlocker)) return {...check,...invalid(o.suiteBlocker)}
     const row = o.rows.find(r=>r.id===check.id)
@@ -223,6 +231,7 @@ export function evaluate(b, o, dir, controls = []) {
 export function verifyArtifacts(report, dir) {
   for (const row of report.rows) {
     if ((row.file && proof(dir,row.file)!==row.sha256) ||
+        (row.earlier && proof(dir,row.earlier.file)!==row.earlier.sha256) ||
         (row.screenshot && proof(dir,row.screenshot)!==row.screenshotSha256))
       throw Error('Evidence changed for '+row.id)
   }

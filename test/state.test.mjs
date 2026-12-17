@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from './helpers.mjs'
 import { createHash } from 'node:crypto'
+import { readdirSync } from 'node:fs'
 
 test('existing untracked notes can only be excluded with a matching prior digest', t => {
   const hash = createHash('sha256').update('mine').digest('hex')
@@ -25,7 +26,7 @@ test('untracked, staged, deleted, moved and committed out-of-scope paths fail', 
       if (change!=='new') f.vcs('add','.')
       if (change==='commit') f.vcs('-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','test')
     }
-    f.init(); f.observe()
+    f.init(); f.observe([f.r],{suiteBlocker:'Not run in this test'})
     assert.equal(f.finish(1).rows.find(r=>r.id==='SCOPE').status,'FAIL')
   }
 })
@@ -57,4 +58,30 @@ test('forbidden paths override directory grants without prefix ambiguity',t=>{
     f.source(file,'change'); f.init(); f.exec(); f.observe()
     f.finish(code)
   }
+})
+test('init refuses a brief without path limits or with mixed path claims', t => {
+  const f = fixture(t,{patch:{allowedPaths:undefined}})
+  assert.match(f.call(2,'init',f.dir).reason,/Path limits missing.*noPathLimits/)
+  for (const patch of [{noPathLimits:true,allowedPaths:['app.mjs']},{noPathLimits:true,allowedPaths:undefined,forbiddenPaths:['x']},
+    {noPathLimits:'yes',allowedPaths:undefined}]) {
+    f.write('brief.json',{...f.b,...patch})
+    assert.match(f.call(2,'init',f.dir).reason,/noPathLimits/)
+  }
+  assert.deepEqual(readdirSync(f.dir),['brief.json'])
+})
+test('a task without path limits passes scope only with an attributable baseline', t => {
+  const f = fixture(t,{patch:{allowedPaths:undefined,noPathLimits:true}})
+  f.source('extra.txt','new'); f.source('app.mjs','export default false')
+  f.init(); f.exec(); f.observe()
+  const scope = f.finish(0).rows.find(r=>r.id==='SCOPE')
+  assert.match(scope.actual,/^The task states no path limits\. Base [a-f0-9]{40}; changes \["app.mjs","extra.txt"\]/)
+  // Unknown or unresolvable baselines and no-Git mode stay incomplete.
+  for (const base of [null,'unknown','a'.repeat(40)]) {
+    const g = fixture(t,{patch:{allowedPaths:undefined,noPathLimits:true,base}})
+    g.source('extra.txt','new'); g.init(); g.exec(); g.observe()
+    assert.equal(g.finish(2).rows.find(r=>r.id==='SCOPE').status,'INCOMPLETE')
+  }
+  const h = fixture(t,{git:false,patch:{allowedPaths:undefined,noPathLimits:true}})
+  h.init('--no-git'); h.exec(); h.observe()
+  assert.match(h.finish(2).rows.find(r=>r.id==='SCOPE').actual,/No Git history/)
 })

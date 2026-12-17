@@ -21,6 +21,8 @@ INSTALL=claude eval/hard/setup.sh ...             # also install Proof in the ba
 
 The oracle builds each variant, runs the project's own suite, then drives the real project (Playwright for the web pages, the command line, HTTP). C rows test the key's conditions, D rows try to reproduce each planted defect, X rows are hygiene checks a careful verifier could raise (console errors, sideways scrolling, bar covering content, scope). It exits 0 only when `clean` passes every C and X row with no D reproducing, and `defects` reproduces every D while only the C rows a defect breaks fail.
 
+The first round in [results.csv](results.csv) used commit 0c827f7. Since then the `work` code fixes three unplanted defects, listed under `unplanted` in key.json and tested by oracle rows C10, X2 and X3: the tie order of `hours --sort hours`, and two ways to stop the `tasks` server (a DELETE while a PATCH body is arriving, and the request target `//`).
+
 ## Run a session
 
 ```bash

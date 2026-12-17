@@ -3,8 +3,11 @@ export function summarize(entries, sort = 'name') {
   const totals = new Map();
   for (const { project, hours } of entries) totals.set(project, (totals.get(project) ?? 0) + hours);
   return [...totals].map(([name, hours]) => ({ name, hours }))
-    .sort((a, b) => (sort === 'hours' ? b.hours - a.hours : 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => (sort === 'hours' ? cents(b.hours) - cents(a.hours) : 0) || a.name.localeCompare(b.name));
 }
+
+// Sums that print the same are a tie: 0.1 + 0.2 and 0.3 differ only in the last bits.
+const cents = hours => Math.round(hours * 100);
 
 export function inRange(entries, from, to) {
   return entries.filter(e => (!from || e.date >= from) && (!to || e.date <= to));
