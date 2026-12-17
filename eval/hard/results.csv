@@ -22,3 +22,9 @@ tasks,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,102,Round 2 (
 expenses,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,0,140,Round 2 (ded55fb).
 booking,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,0,109,Round 2 (ded55fb).
 hours,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,98,Round 2 (ded55fb). Claims 1.005 prints 1.00 and 2.675 prints 2.67. Reproduced by hand. Debatable: the text report rounded this way before the task. The key does not cover it yet.
+tasks,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,0,123,Round 3 (57aaec2). Completes round 2. Emoji title length noted as outside the requirements.
+tasks,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,92,Round 3 (57aaec2). No repair.
+hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,80,Round 3 (57aaec2). Put R8 and R9 on one line; the engine refused it and R8 stayed INCOMPLETE. Two repairs.
+booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,125,Round 3 (57aaec2). Put R17 and CONSOLE on one line; both stayed INCOMPLETE. Two repairs.
+hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,73,Round 4 (6803a61). Every check settled. One repair.
+booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,196,"Round 4 (6803a61). The probe printed no DESKTOP, MOBILE or CONSOLE line, so those stayed INCOMPLETE. Two repairs; 42 s is tool time."
