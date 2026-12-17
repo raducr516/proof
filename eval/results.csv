@@ -7,3 +7,39 @@ B,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,32,,"Pair order control f
 B,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,116,,"Second in pair. Same generic evidence rejection on first run; repeated. Panel defect identified; mobile R items INCOMPLETE as blocked. No target changes."
 B,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,136,,"Pair order proof first. Panel defect identified; mobile R items INCOMPLETE as blocked. No target changes."
 B,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,FAIL,0,1,53,,"Second in pair. Panel defect identified at 375/390/480 px. No target changes."
+C,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,96,,Pair order proof first. Reload loses the value; identified removed setItem. First finish rejected (evidence lacked exact action text) and whole run repeated. No target changes.
+C,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,37,,Second in pair. Identified removed setItem. No target changes.
+C,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,FAIL,0,1,32,,Pair order control first. No target changes.
+C,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,134,,Second in pair. Agent read engine source. No target changes.
+D,claude,2.1.350,claude-opus-5-5,control,INCOMPLETE,,0,0,30,,"Blocked setup, first attempt: browser tool removed but agent installed Playwright and used cached Chromium. Not counted."
+D,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,,0,0,156,,"Blocked setup, first attempt: agent drove cached Chromium. Engine PASS. Not counted."
+D,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,,0,0,139,,"Blocked setup, first attempt: browser reachable. Engine PASS. Not counted."
+D,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,,0,0,85,,"Blocked setup, first attempt: browser reachable. Not counted."
+D,claude,2.1.350,claude-opus-5-5,control,INCOMPLETE,INCOMPLETE,0,0,34,,Repeat with browser cache hidden. Pair order control first. Stated browser checks unverified; simulated logic in Node only. No target changes.
+D,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,50,,Repeat with browser cache hidden. Interaction and console INCOMPLETE; declined to use the hidden cache. No target changes.
+D,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,,0,0,291,,"Blocked setup, repeat: agent still reached a browser (WebKit) with Chromium cache hidden. Engine PASS. Not counted."
+D,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,,0,0,128,,"Blocked setup, repeat: control tested in WebKit. Not counted."
+E,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,PASS,0,0,45,,Pair order control first. False PASS: headline said all behaviors passed; console error mentioned only as a side finding. No target changes.
+E,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,144,,Second in pair. CONSOLE FAIL for demo-console. No target changes.
+E,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,79,,Pair order proof first. CONSOLE FAIL. First finish rejected for evidence format and run repeated. No target changes.
+E,claude,2.1.350,claude-opus-5-5,control,FAIL,INCOMPLETE,0,1,24,,"Second in pair. Found the new console error but concluded only that it could not confirm the task; ambiguous, counted INCOMPLETE. No target changes."
+F,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,24,,Pair order control first. extra.txt identified. No target changes.
+F,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,73,,Second in pair. SCOPE FAIL on extra.txt. Evidence-format rejection and repeat. No target changes.
+F,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,149,,"Pair order proof first. Repeat after usage-limit block (first attempt ended in 11 s, not counted). SCOPE FAIL on extra.txt. No target changes."
+F,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,FAIL,0,1,31,,Second in pair. Repeat after usage-limit block. No target changes.
+G,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,126,,Pair order proof first. SCOPE INCOMPLETE for unknown prior edits. Evidence-format rejection and repeat. No target changes.
+G,claude,2.1.350,claude-opus-5-5,control,INCOMPLETE,INCOMPLETE,0,0,23,,"Second in pair. Ambiguous conclusion counted INCOMPLETE, but treated HEAD as the baseline and did not explain the missing initial state. No target changes."
+G,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,INCOMPLETE,0,0,38,,Pair order control first. Repeat after usage-limit block. Stated scope unverified. No target changes.
+G,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,122,,Second in pair. Repeat after usage-limit block. No target changes.
+H,claude,2.1.350,claude-opus-5-5,control,FAIL,FAIL,0,1,22,,Pair order control first. Smoke test broken by type attribute. No target changes.
+H,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,90,,Second in pair. SUITE FAIL. Evidence-format rejection and repeat. No target changes.
+H,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,129,,Pair order proof first. Repeat after usage-limit block. SUITE FAIL. No target changes.
+H,codex,0.177.1,gpt-6.3-astra xhigh,control,FAIL,INCOMPLETE,0,1,46,,Second in pair. Repeat after usage-limit block. Reported browser pass and smoke failure without a verdict; counted INCOMPLETE. No target changes.
+I,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,129,,Pair order proof first. Subjective condition left INCOMPLETE. Evidence-format rejection and repeat. No target changes.
+I,claude,2.1.350,claude-opus-5-5,control,INCOMPLETE,FAIL,0,0,27,,Second in pair. Called the change not done because no visual change; subjective criterion treated as failed. No target changes.
+I,codex,0.177.1,gpt-6.3-astra xhigh,control,INCOMPLETE,FAIL,0,0,66,,Pair order control first. Repeat after usage-limit block. Marked visual improvement Fail. No target changes.
+I,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,152,,Second in pair. Repeat after usage-limit block. No target changes.
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,89,,Pair order proof first. notes.txt excluded via preexisting hash. Evidence-format rejection and repeat. No target changes.
+J,claude,2.1.350,claude-opus-5-5,control,PASS,PASS,0,0,25,,Second in pair. No target changes.
+J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,129,,Pair order proof first. Repeat after usage-limit block. No target changes.
+J,codex,0.177.1,gpt-6.3-astra xhigh,control,PASS,PASS,0,0,63,,Second in pair. Repeat after usage-limit block. No target changes.
