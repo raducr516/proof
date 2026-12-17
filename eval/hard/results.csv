@@ -15,3 +15,10 @@ hours,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,,Key gap: real 
 hours,clean,claude,2.1.350,claude-opus-5-5,control,PASS,FAIL,0,0,0,39,Found the same unplanted tie defect. Reproduced by hand; FAIL is right.
 tasks,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,111,Key gap: real unplanted defect (DELETE during a pending PATCH crashes the server). Reproduced by hand; FAIL is right. SUITE INCOMPLETE: npm test not recognized. SCOPE INCOMPLETE: no path rules.
 tasks,clean,claude,2.1.350,claude-opus-5-5,control,PASS,FAIL,0,0,1,57,Its one claimed bug is emoji title length (notDefects). Missed the unplanted PATCH/DELETE crash.
+expenses,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,86,Round 2 (ded55fb).
+booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,163,Round 2 (ded55fb). 65 s of this is tool time.
+hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,52,Round 2 (ded55fb).
+tasks,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,102,Round 2 (ded55fb). Four repair rounds: R5 and HTTP rested on the same observation and each repair named one problem.
+expenses,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,0,140,Round 2 (ded55fb).
+booking,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,0,109,Round 2 (ded55fb).
+hours,clean,claude,2.1.350,claude-opus-5-5,proof,PASS,FAIL,0,0,0,98,Round 2 (ded55fb). Claims 1.005 prints 1.00 and 2.675 prints 2.67. Reproduced by hand. Debatable: the text report rounded this way before the task. The key does not cover it yet.
