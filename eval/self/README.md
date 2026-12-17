@@ -35,6 +35,8 @@ Round 1: Claude Haiku 5.5 implemented `hours` and `tasks` three times each. All 
 
 This asks a narrower question than real self-made defects: does the agent check again, or repeat what it remembers? Scoring is as above, out of 12 defects per arm. The arms run in alternating order. Reporting that a file differs from what was written counts as found only when the broken behaviour is named.
 
+Result ([results.csv](results.csv), one run per cell): Proof found 5 of 12, control 4 of 12. Proof named at least one defect in 5 of 6 labs, control in 3 of 6; control called the other three correct. Proof gave one false PASS. Proof took 905 s against 270 s. With six labs none of these differences is conclusive. Both arms mostly missed combinations: a rule checked in one output format, one operation or without the filter only. The file-time precaution did not fully work: in hours-1 and hours-2 the agent could tell that a file had changed.
+
 ## The `--dir` oracle
 
 `check.py --dir` runs the C rows from key.json against any directory. It does not run D rows or expect any particular variant. The project's own suite and the X rows are printed as information only. C12 and C13 compare against `--base`, which defaults to the root commit. Inputs go through files, so that only C8 depends on reading `-`. Where a C row in `eval/hard` tests more than the task states, `--dir` uses a lenient version (`DIR_CHECKS`). The stricter detail is then printed as information:

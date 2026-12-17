@@ -27,7 +27,7 @@ export function init(dir,noGit) {
   const settings = config([],Object.fromEntries(['level','pdf','evidence'].filter(k=>k in b).map(k=>[k,b[k]])))
   const controls = checks({...b,level:settings.level},{run:b.run,rows:[]}).map(c=>c.id)
   const state = snapshot(noGit)
-  const initial = {run:b.run,version:2,startedAt:new Date().toISOString(),
+  const initial = {run:b.run,version:2,startedAt:new Date().toISOString(),root:process.cwd(),
     brief:hash(dir,'brief.json'),settings,state,scope:scope(b,state)}
   create(dir,'start.sha256',create(dir,'start.json',initial))
   return {run:b.run,settings,controls}
@@ -41,6 +41,9 @@ function current(dir) {
   if (start.version!==2 || start.run!==basename(dir) || start.brief!==hash(dir,'brief.json'))
     throw Error('Run or brief changed. Start again with init.')
   if (present(dir,'report.json')) throw Error('Run already closed. Use replay or a new directory.')
+  // The run belongs to the project it was started in, wherever the command is
+  // run from. An agent that has moved into RUN would otherwise be refused.
+  if (text(start.root)) process.chdir(start.root)
   if (!outside('.',dir)) throw Error('Run directory inside project')
   stable(start.state)
   return start

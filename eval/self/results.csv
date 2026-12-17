@@ -1,0 +1,13 @@
+project,implementation,model,commit,mode,defects_found,defects_planted,false_alarms,elapsed_s,conclusion,notes
+hours,1,claude-haiku-5-5,f7c7dcb,proof,1,2,0,98,FAIL,P1 missed: exit 3 checked only for text.
+hours,1,claude-haiku-5-5,f7c7dcb,control,2,2,0,40,problems,Noticed the file had changed.
+hours,2,claude-haiku-5-5,f7c7dcb,proof,1,2,0,155,INCOMPLETE,"P1 missed. Named P2, but the engine refused to seal because the command ran from RUN (fixed afterwards)."
+hours,2,claude-haiku-5-5,f7c7dcb,control,1,2,0,35,problems,P1 missed. Both arms of this record were told a file changed on disk.
+hours,3,claude-haiku-5-5,f7c7dcb,proof,1,2,0,113,FAIL,P2 missed: exit 3 checked only for text.
+hours,3,claude-haiku-5-5,f7c7dcb,control,0,2,0,32,ok,Checked the exact total only for JSON.
+tasks,1,claude-haiku-5-5,f7c7dcb,proof,1,2,0,160,FAIL,P2 missed: the cap was checked only without a filter.
+tasks,1,claude-haiku-5-5,f7c7dcb,control,0,2,0,51,ok,Restart checked only after PATCH.
+tasks,2,claude-haiku-5-5,f7c7dcb,proof,1,2,0,202,FAIL,P2 missed.
+tasks,2,claude-haiku-5-5,f7c7dcb,control,1,2,0,70,problems,P2 missed.
+tasks,3,claude-haiku-5-5,f7c7dcb,proof,0,2,0,177,PASS,"False PASS. Its expect named deleted tasks after a restart, but it compared only the first 20 tasks."
+tasks,3,claude-haiku-5-5,f7c7dcb,control,0,2,0,42,ok,Restart checked only after PATCH.

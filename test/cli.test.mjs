@@ -2,8 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync, mkdtempSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { fixture } from './helpers.mjs'
+
+const cli = fileURLToPath(new URL('../skills/proof/scripts/proof.mjs',import.meta.url))
 
 test('all verdicts are JSON, immutable replay checks source evidence and report', t => {
   for (const [status,code] of [['PASS',0],['FAIL',1],['INCOMPLETE',2]]) {
@@ -260,4 +263,19 @@ test('missing observations or suite keep the run open, an ambiguous omission sea
   const g = fixture(t,{patch:{requirements:[{id:'R1',quote:'Fast',expect:'No threshold given',ambiguous:true}]}})
   g.init(); g.exec(); g.observe([])
   assert.match(g.finish(2).rows[0].actual,/Unresolved criterion/)
+})
+
+test('a run started in the project can be finished from another directory', t => {
+  const f = fixture(t)
+  f.init(); f.exec(); f.observe()
+  const env = {...process.env, HOME:f.home, PROOF_CHROME:'/missing-chrome'}
+  const p = spawnSync(process.execPath,[cli,f.dir,'--no-pdf'],{cwd:f.dir,env,encoding:'utf8'})
+  assert.equal(p.status,0,p.stdout+p.stderr)
+  assert.equal(JSON.parse(p.stdout).status,'PASS')
+  // The project is still the one checked: a later source change is caught there.
+  const g = fixture(t)
+  g.init(); g.exec(); g.observe()
+  g.source('app.mjs','export default false')
+  const q = spawnSync(process.execPath,[cli,g.dir,'--no-pdf'],{cwd:g.dir,env:{...env,HOME:g.home},encoding:'utf8'})
+  assert.notEqual(q.status,0)
 })
