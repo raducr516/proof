@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book a table · Osteria Verde</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Book a table</h1>
+      <p>Osteria Verde · Strada Lunga 12 · open every evening from 17:00</p>
+    </header>
+    <form id="booking" novalidate>
+      <p id="progress" aria-live="polite">Step 1 of 3</p>
+      <fieldset data-step="1">
+        <legend>Party and date</legend>
+        <label>Party size <select name="partySize"></select></label>
+        <label>Date <input name="date" type="date" required></label>
+      </fieldset>
+      <fieldset data-step="2" hidden>
+        <legend>Time</legend>
+        <div id="times" class="times" role="group" aria-label="Available times"></div>
+        <p class="hint">Greyed-out times are fully booked.</p>
+      </fieldset>
+      <fieldset data-step="3" hidden>
+        <legend>Your details</legend>
+        <label>Name <input name="fullName" autocomplete="name" required></label>
+        <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+        <label class="check"><input name="consent" type="checkbox" required> I agree to be contacted about this booking</label>
+      </fieldset>
+      <div class="bar">
+        <button type="button" id="back" class="secondary" hidden>Back</button>
+        <button type="button" id="next" disabled>Next</button>
+        <button type="button" id="confirm" hidden>Confirm</button>
+      </div>
+    </form>
+    <section id="done" class="done" hidden>
+      <h2>Booking confirmed</h2>
+      <p id="summary"></p>
+      <button type="button" id="new-booking">New booking</button>
+    </section>
+    <section aria-labelledby="yours">
+      <h2 id="yours">Your bookings</h2>
+      <ul id="bookings"></ul>
+      <p id="none">No bookings yet.</p>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

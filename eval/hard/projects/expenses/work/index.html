@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expenses</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Expenses</h1>
+    <form id="expense-form" novalidate>
+      <label>Date <input name="date" type="date" required></label>
+      <label>Description <input name="description" maxlength="80" required></label>
+      <label>Amount <input name="amount" inputmode="decimal" required></label>
+      <label>Category <select name="category"></select></label>
+      <p id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit" id="submit">Add expense</button>
+        <button type="button" id="cancel-edit" class="secondary" hidden>Cancel</button>
+      </div>
+    </form>
+    <section class="filters" aria-label="Filters">
+      <label>Category
+        <select id="filter-category">
+          <option value="all">All categories</option>
+        </select>
+      </label>
+      <label>Month
+        <select id="filter-month">
+          <option value="all">All months</option>
+        </select>
+      </label>
+    </section>
+    <ul id="list"></ul>
+    <p id="empty" hidden>No expenses match these filters</p>
+    <p id="total"></p>
+  </main>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

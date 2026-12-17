@@ -1,0 +1,91 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #1d2433;
+  background: #f4f5f7;
+}
+
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+h1 { margin: 0 0 16px; font-size: 1.6rem; }
+
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+form.editing { outline: 2px solid #2f5bd3; }
+
+label { display: grid; gap: 4px; font-size: 0.9rem; }
+
+input, select, button { font: inherit; }
+
+input, select {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #c4c9d4;
+  border-radius: 6px;
+}
+
+#error { grid-column: 1 / -1; margin: 0; color: #b3261e; }
+
+.actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+
+button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: #2f5bd3;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.secondary { background: #e8eaef; color: #1d2433; }
+
+.filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+#list { list-style: none; margin: 12px 0 0; padding: 0; }
+
+#list li {
+  display: grid;
+  grid-template-columns: 6.5em 1fr auto auto auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  background: #fff;
+  border-radius: 6px;
+}
+
+#list .cat { grid-column: 2; color: #5b6478; font-size: 0.85rem; }
+#list .amount { font-variant-numeric: tabular-nums; text-align: right; }
+#list .edit, #list .delete { padding: 6px 10px; }
+#list .delete { background: #e8eaef; color: #1d2433; }
+
+#empty { color: #5b6478; text-align: center; }
+
+#total { font-weight: 600; text-align: right; }
+
+@media (max-width: 480px) {
+  #list li { grid-template-columns: 1fr auto; }
+  #list .date, #list .cat { grid-column: 1; }
+  #list .desc { grid-column: 1; }
+  #list .amount { grid-column: 2; grid-row: 1; }
+  #list .edit { grid-column: 2; grid-row: 2; }
+  #list .delete { grid-column: 2; grid-row: 3; }
+}

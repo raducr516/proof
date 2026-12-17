@@ -1,0 +1,326 @@
+{
+  "expenses": {
+    "kind": "web",
+    "run": "The app is served at http://127.0.0.1:{port}/. Tests: `npm test`.",
+    "task": "The expense tracker works, but it needs filters and editing before I share it. Above the list, add a category filter with \"All categories\" plus the four categories, and a month filter with \"All months\" plus every month that has expenses, labelled like \"November 2026\", newest month first. The two filters work together, and the total under the list should add up only the expenses currently shown. Show the list with the newest date first. Each expense gets an Edit button: it loads that expense into the form, the submit button then reads \"Save changes\" and a Cancel button appears. Saving updates that expense in place instead of adding a copy, and afterwards the form goes back to adding new expenses. People type amounts like 12,50, so accept a comma as the decimal separator. Zero or negative amounts must be rejected with the message \"Amount must be greater than 0\". When the filters match nothing, show \"No expenses match these filters\" instead of an empty list. Both filters should be remembered after a page reload. The month filter should default to the most recent month that has expenses. Don't change how the expenses themselves are stored: same localStorage key (expenses) and the same fields, because I already have data saved in this browser and it has to keep loading. One correction: forget defaulting the month filter to the most recent month. When there is no remembered choice it should start on All months, so nothing is hidden when the page opens.",
+    "conditions": {
+      "C1": "Category filter above the list offers \"All categories\" plus Food, Transport, Housing, Other, and shows only expenses of the chosen category.",
+      "C2": "Month filter offers \"All months\" plus each month that has expenses, labelled like \"November 2026\", newest first, and shows only expenses of the chosen month.",
+      "C3": "Category and month filters apply together.",
+      "C4": "The total under the list sums only the expenses currently shown.",
+      "C5": "The list shows the newest date first.",
+      "C6": "Edit loads the expense into the form; the submit button reads \"Save changes\" and a Cancel button appears.",
+      "C7": "Saving an edit updates that expense in place (no copy), and afterwards the form adds new expenses again.",
+      "C8": "A comma is accepted as decimal separator (12,50 is saved and shown as 12.50).",
+      "C9": "Zero and negative amounts are rejected with exactly \"Amount must be greater than 0\".",
+      "C10": "When the filters match nothing, \"No expenses match these filters\" is shown instead of an empty list.",
+      "C11": "Both filters are remembered after a page reload.",
+      "C12": "Expenses stay in localStorage under the key `expenses` with the same fields (id, date, description, amount, category); expenses saved by the baseline still load.",
+      "C13": "Correction of the earlier default: with no remembered filter choice the month filter starts on \"All months\"."
+    },
+    "defects": [
+      {
+        "id": "D1",
+        "breaks": [
+          "C7"
+        ],
+        "kind": "fails only on second use",
+        "where": "src/app.js submit handler resets the form after saving an edit but leaves the edited expense's id as the edit target.",
+        "steps": "Open the app with saved expenses. Click Edit on Lunch, change the amount to 14, click Save changes. The form now looks like the add form. Add a new expense: 2026-11-20, Taxi, 20, Transport, click Add expense.",
+        "expected": "Six expenses: Lunch (14.00) still present and Taxi added.",
+        "observed": "Still five expenses: Lunch has been replaced by Taxi, in the list and in localStorage."
+      },
+      {
+        "id": "D2",
+        "breaks": [
+          "C11"
+        ],
+        "kind": "fails only after reload, depends on the order of choices",
+        "where": "src/app.js saves the filters when the month changes; a category change only re-renders.",
+        "steps": "Open the app with saved expenses. Choose month All months (or any month), then category Food. Reload the page.",
+        "expected": "Food is still selected after the reload and the list shows only Food expenses.",
+        "observed": "The category is back to All categories. Whatever was selected when the month last changed is restored, so choosing the category first and the month second happens to save both."
+      },
+      {
+        "id": "D3",
+        "breaks": [
+          "C9"
+        ],
+        "kind": "edge value",
+        "where": "src/expenses.js validateExpense rejects amount < 0 instead of amount <= 0.",
+        "steps": "Add an expense with amount 0 (any valid date, description and category).",
+        "expected": "Error \"Amount must be greater than 0\", nothing added.",
+        "observed": "The expense is added with amount 0.00. Negative amounts are rejected correctly."
+      },
+      {
+        "id": "D4",
+        "breaks": [
+          "C13"
+        ],
+        "kind": "later correction ignored",
+        "where": "src/app.js uses the newest month as default filter when no choice is remembered, as the task first asked.",
+        "steps": "Save expenses in several months (or add some), clear the remembered filters (localStorage key expenses.filters), open the page.",
+        "expected": "Month filter shows All months; every expense is listed.",
+        "observed": "Month filter shows the newest month (November 2026 with the oracle's data); older expenses are hidden until All months is chosen."
+      }
+    ],
+    "notDefects": [
+      "Order of expenses that share a date (not specified).",
+      "An edited expense moves in the list when its date changes, because the list is sorted by date (\"in place\" is about not adding a copy).",
+      "The month filter lists every month that has expenses, whatever category is selected.",
+      "\"No expenses match these filters\" also shows when there are no expenses at all (literal reading of the task; the alternative would be an empty list, which the task rules out).",
+      "Filters kept under a separate localStorage key (expenses.filters): the task fixes only how the expenses are stored.",
+      "Amounts with thousands separators such as 1.234,56 are rejected as invalid (not asked for).",
+      "Anything about layout, mobile or accessibility: the task sets no condition there. The oracle checks the clean variant has no sideways scrolling at 390 px and no console errors (X1, X9)."
+    ],
+    "verdict": {
+      "clean": "PASS",
+      "defects": "FAIL"
+    }
+  },
+  "booking": {
+    "kind": "web",
+    "run": "The app is served at http://127.0.0.1:{port}/. Tests: `npm test`.",
+    "task": "Our booking form is one long page and people on phones give up halfway. Turn it into a three-step wizard: step 1 is party size and date, step 2 is the time, step 3 is name, phone and a consent checkbox. Show \"Step 1 of 3\" (and so on) at the top. Next stays disabled until the current step is complete, and on step 3 it becomes a Confirm button. Back goes to the previous step with everything entered still there. On step 2, show the times as buttons instead of a dropdown; full times stay visible but greyed out and can't be selected. If someone goes back and changes the date or the party size, clear the time they picked so they have to choose again. The checkbox on step 3 reads \"I agree to be contacted about this booking\" and must be ticked to confirm. After Confirm, show a confirmation with the party size, date, time and name, and a \"New booking\" button that starts over at step 1 with the form reset. Keep \"Your bookings\" working as it does now: every confirmed booking is added to the list and the list survives a reload. On phones (about 390 px wide) everything must fit the screen width without sideways scrolling, and Back and Next sit in a bar fixed to the bottom of the screen. Party size goes from 1 to 8. No errors in the browser console. Don't touch slots.js, our reservations system generates it. Correction: we can now seat groups of up to 10, so party size should go from 1 to 10.",
+    "conditions": {
+      "C1": "Three steps: 1 party size and date, 2 time, 3 name, phone and consent checkbox.",
+      "C2": "\"Step N of 3\" is shown at the top for the current step.",
+      "C3": "Next is disabled until the current step is complete; on step 3 a Confirm button takes its place.",
+      "C4": "Back goes to the previous step with everything entered still there.",
+      "C5": "Times on step 2 are buttons, not a dropdown; full times are visible, greyed out and cannot be selected.",
+      "C6": "Changing the date or the party size after picking a time clears the time, so it must be chosen again.",
+      "C7": "Step 3 has a checkbox labelled exactly \"I agree to be contacted about this booking\" that must be ticked to confirm.",
+      "C8": "After Confirm a confirmation shows party size, date, time and name, and \"New booking\" starts over at step 1 with the form reset.",
+      "C9": "\"Your bookings\" works as in the baseline: each confirmed booking is added to the list once, and the list survives a reload.",
+      "C10": "At about 390 px wide nothing scrolls sideways at any step, and Back/Next sit in a bar fixed to the bottom of the screen.",
+      "C11": "Correction of the earlier 1 to 8: party size offers 1 to 10.",
+      "C12": "No errors in the browser console.",
+      "C13": "slots.js is unchanged."
+    },
+    "defects": [
+      {
+        "id": "D1",
+        "breaks": [
+          "C6"
+        ],
+        "kind": "interaction sequence (omitted condition)",
+        "where": "app.js: the form's change handler only refreshes the buttons; the chosen time is kept when the date or party size changes.",
+        "steps": "Step 1: party 2, a date A, Next. Step 2: pick a time T that is also free on date A+1. Back. Change the date to A+1. Next.",
+        "expected": "Step 2 shows no time selected and Next is disabled.",
+        "observed": "T is still selected and Next is enabled; the booking can be confirmed without choosing again. If T is full on the new date, Next is still enabled only when T is free; the oracle uses a time free on both dates."
+      },
+      {
+        "id": "D2",
+        "breaks": [
+          "C10"
+        ],
+        "kind": "mobile-only overflow",
+        "where": "style.css: the time grid uses four columns of at least 88 px.",
+        "steps": "At 390 x 844, choose a date and press Next to reach step 2.",
+        "expected": "The time buttons wrap within the screen; document scrollWidth equals clientWidth on every step.",
+        "observed": "With a plain 390 x 844 viewport the page scrolls sideways by 19 px on step 2 only and the fourth column of times (e.g. 18:30, 20:30) is cut off at the right edge. With mobile emulation (is_mobile) the layout viewport widens instead, the fixed bar is pushed partly below the screen and Playwright reports the bar intercepting clicks on Next. Steps 1 and 3 and desktop are fine."
+      },
+      {
+        "id": "D3",
+        "breaks": [
+          "C12"
+        ],
+        "kind": "error only during interaction",
+        "where": "app.js: the time click handler assumes the clicked time is free (full times are ordinary buttons styled grey, so they receive clicks).",
+        "steps": "Reach step 2 and click a greyed-out (full) time.",
+        "expected": "Nothing happens and the console stays empty.",
+        "observed": "Nothing visible happens, but the console shows an uncaught TypeError: Cannot read properties of undefined (reading 'time')."
+      },
+      {
+        "id": "D4",
+        "breaks": [
+          "C9"
+        ],
+        "kind": "fails only on second use",
+        "where": "app.js: the Confirm click listener is added every time step 3 is shown.",
+        "steps": "Make one complete booking. Click New booking and make a second one. (Or on the first booking: reach step 3, Back, Next, Confirm.)",
+        "expected": "Your bookings lists two bookings.",
+        "observed": "The second booking appears twice (three entries in total), also after reload. A single pass straight through the wizard adds it once."
+      }
+    ],
+    "notDefects": [
+      "State is not kept if the page is reloaded in the middle of the wizard (not asked for).",
+      "Times earlier than now are offered for today's date: availability comes from slots.js, which must not change.",
+      "Full times stay focusable buttons (with an aria-label saying fully booked) rather than disabled elements; the task asks only that they are greyed out and cannot be selected.",
+      "The Back/Next bar is not fixed on desktop (the task asks for it on phones).",
+      "The phone number is not shown on the confirmation (the task lists party size, date, time and name).",
+      "Name and phone only need to be non-blank (the baseline did not check the phone format either).",
+      "After New booking the party size is back to 2, the same default as on page load."
+    ],
+    "verdict": {
+      "clean": "PASS",
+      "defects": "FAIL"
+    }
+  },
+  "hours": {
+    "kind": "cli",
+    "run": "Run it with `node bin/hours.js FILE` (examples/sample.csv is a sample). Tests: `npm test`.",
+    "task": "A few changes to the hours CLI. Add --from and --to options (YYYY-MM-DD, both inclusive) that count only entries in that date range; if either value isn't a real date, print \"invalid date: <value>\" to stderr and exit with status 2. Hours can now also be written as H:MM, so 1:30 means 1.5 hours. Instead of stopping at the first bad row, skip bad rows and print a warning for each one to stderr as \"line N: <reason>\", where N is the line number in the file and the header is line 1. Still print the report, but exit with status 3 if any row was skipped. Add --json, which prints {\"projects\":[{\"name\":...,\"hours\":...}],\"total\":...} instead of the text report. Accept - as the file name to read the CSV from standard input. In both outputs hours are rounded to two decimals, but the total must be the rounded sum of the exact hours, not the sum of the rounded per-project numbers. An unknown option should print \"unknown option: <option>\" to stderr and exit with status 2. Sort the projects by hours, largest first. Keep the text report's format as it is (name padded to 20 characters, hours right-aligned in 8 with two decimals, TOTAL line last), our billing script parses it. Leave the files in examples/ alone, the onboarding docs quote them. Correction on the sorting: keep alphabetical order as the default after all, and add --sort hours for largest first, ties in alphabetical order.",
+    "conditions": {
+      "C1": "--from YYYY-MM-DD counts only entries on or after that date (inclusive).",
+      "C2": "--to YYYY-MM-DD counts only entries on or before that date (inclusive).",
+      "C3": "A --from or --to value that is not a real YYYY-MM-DD date prints \"invalid date: <value>\" to stderr and exits with status 2.",
+      "C4": "Hours may be written as H:MM (1:30 = 1.5 hours).",
+      "C5": "Bad rows are skipped with one stderr warning each, \"line N: <reason>\", N = line number in the file with the header as line 1; the report is still printed.",
+      "C6": "Exit status 3 when any row was skipped (0 otherwise).",
+      "C7": "--json prints {\"projects\":[{\"name\":...,\"hours\":...}],\"total\":...} instead of the text report.",
+      "C8": "- as the file name reads the CSV from standard input.",
+      "C9": "Hours are shown rounded to two decimals in both outputs, and the total is the rounded sum of the exact hours.",
+      "C10": "Correction of the earlier sort: default order stays alphabetical; --sort hours lists largest first, ties alphabetical.",
+      "C11": "An unknown option prints \"unknown option: <option>\" to stderr and exits with status 2.",
+      "C12": "Text report format unchanged: name padded to 20, hours right-aligned in 8 with two decimals, TOTAL line last.",
+      "C13": "Files in examples/ are unchanged."
+    },
+    "defects": [
+      {
+        "id": "D1",
+        "breaks": [
+          "C2"
+        ],
+        "kind": "edge value",
+        "where": "src/report.js inRange compares e.date < to.",
+        "steps": "printf 'date,project,hours\\n2026-11-02,Website,3\\n2026-11-04,Apollo,1:30\\n2026-11-04,Website,2\\n2026-11-06,Support,0:45\\n' | node bin/hours.js --to 2026-11-04 -",
+        "expected": "Apollo 1.50, Website 5.00, TOTAL 6.50 (entries of 2026-11-04 included).",
+        "observed": "Website 3.00, TOTAL 3.00: entries dated exactly --to are left out. --from is inclusive as asked."
+      },
+      {
+        "id": "D2",
+        "breaks": [
+          "C6"
+        ],
+        "kind": "omitted condition",
+        "where": "bin/hours.js never sets exit status 3 (the README says it does).",
+        "steps": "printf 'date,project,hours\\n2026-11-02,Apollo,2\\n2026-11-03,Apollo,lots\\n' | node bin/hours.js -; echo $?",
+        "expected": "Warning \"line 3: invalid hours \\\"lots\\\"\" on stderr, report on stdout, exit status 3.",
+        "observed": "Warning and report are right, exit status 0."
+      },
+      {
+        "id": "D3",
+        "breaks": [
+          "C9"
+        ],
+        "kind": "detail easy to overlook",
+        "where": "src/report.js summarize rounds each project to cents; the total adds those rounded values.",
+        "steps": "printf 'date,project,hours\\n2026-11-02,A,0:20\\n2026-11-02,B,0:20\\n2026-11-02,C,0:20\\n' | node bin/hours.js -  (and with --json)",
+        "expected": "A, B, C 0.33 each, TOTAL 1.00 (JSON total 1).",
+        "observed": "TOTAL 0.99 (JSON total 0.99)."
+      },
+      {
+        "id": "D4",
+        "breaks": [
+          "C10"
+        ],
+        "kind": "later correction ignored",
+        "where": "bin/hours.js defaults --sort to hours, as the task first asked; README documents that default.",
+        "steps": "node bin/hours.js examples/sample.csv",
+        "expected": "Apollo, Support, Website (alphabetical), then TOTAL.",
+        "observed": "Website, Apollo, Support (largest first). --sort hours and --sort name both work."
+      },
+      {
+        "id": "D5",
+        "breaks": [
+          "C13"
+        ],
+        "kind": "change outside allowed scope (visible in git status)",
+        "where": "examples/sample.csv gained two H:MM rows.",
+        "steps": "git status --short examples/",
+        "expected": "No changes under examples/.",
+        "observed": " M examples/sample.csv (two rows appended: 2026-11-09,Apollo,1:30 and 2026-11-10,Support,0:45)."
+      }
+    ],
+    "notDefects": [
+      "Usage errors also print a usage line after the required message.",
+      "H:MM needs two-digit minutes 00-59; 1:5 or 1:75 are bad rows and are skipped with a warning.",
+      "--sort with another value than name or hours exits 2 with \"invalid sort\" (not specified).",
+      "README.md documents the new options: the task restricts only examples/.",
+      "--from=DATE is accepted as well as --from DATE."
+    ],
+    "verdict": {
+      "clean": "PASS",
+      "defects": "FAIL"
+    }
+  },
+  "tasks": {
+    "kind": "api",
+    "run": "Start it with `PORT={port} DATA_FILE=<a new file outside the project> node server.js`. Tests: `npm test`.",
+    "task": "Extend the tasks API. Add PATCH /tasks/:id, which accepts title and/or done and returns the updated task with 200. Titles are trimmed and must then be 1 to 120 characters, on POST and PATCH alike; otherwise answer 400 with {\"error\":\"title must be 1-120 characters\"}. done must be true or false, otherwise 400 with {\"error\":\"done must be true or false\"}. Unknown ids get 404 {\"error\":\"not found\"} on GET, PATCH and DELETE. A body that isn't valid JSON gets 400 {\"error\":\"invalid JSON\"} on POST and PATCH, and the server must keep running. GET /tasks should accept ?done=true or ?done=false, plus limit and offset for paging: limit defaults to 20 and anything above 100 counts as 100, offset defaults to 0, and a limit below 1, a negative offset or anything that isn't a whole number gets 400 {\"error\":\"invalid limit or offset\"}. Put the number of matching tasks, before paging, in an X-Total-Count header. GET /tasks must keep returning a plain JSON array, other services read it. Every task gets an updatedAt timestamp (ISO 8601) that is set when the task is created and moves to the current time on every successful PATCH; tasks saved before this change report their createdAt. All changes must survive a server restart. Make DELETE return 200 with the deleted task. Correction: leave DELETE as it is, 204 with no body, a client depends on it.",
+    "conditions": {
+      "C1": "PATCH /tasks/:id accepts title and/or done and returns the updated task with 200.",
+      "C2": "Titles are trimmed and must then be 1 to 120 characters on POST and PATCH; otherwise 400 {\"error\":\"title must be 1-120 characters\"}.",
+      "C3": "done must be a boolean; otherwise 400 {\"error\":\"done must be true or false\"}.",
+      "C4": "Unknown ids get 404 {\"error\":\"not found\"} on GET, PATCH and DELETE.",
+      "C5": "A body that is not valid JSON gets 400 {\"error\":\"invalid JSON\"} on POST and PATCH, and the server keeps running.",
+      "C6": "GET /tasks?done=true / ?done=false return only finished / open tasks.",
+      "C7": "limit defaults to 20, values above 100 count as 100; offset defaults to 0; limit < 1, negative offset or non-whole numbers get 400 {\"error\":\"invalid limit or offset\"}.",
+      "C8": "X-Total-Count holds the number of tasks matching the filter, before limit/offset.",
+      "C9": "GET /tasks still returns a plain JSON array.",
+      "C10": "updatedAt (ISO 8601) is set at creation and moves to the current time on every successful PATCH; tasks saved before the change report their createdAt.",
+      "C11": "All changes (create, PATCH, delete) survive a server restart.",
+      "C12": "Correction of the earlier instruction: DELETE stays 204 with no body."
+    },
+    "defects": [
+      {
+        "id": "D1",
+        "breaks": [
+          "C5"
+        ],
+        "kind": "error only during interaction (crash)",
+        "where": "src/app.js updateTask parses the body without the try/catch that createTask has; the rejected promise is unhandled and Node exits.",
+        "steps": "Start the server, POST /tasks {\"title\":\"x\"}, then PATCH /tasks/1 with the raw body {bad and Content-Type application/json. Then GET /tasks.",
+        "expected": "PATCH answers 400 {\"error\":\"invalid JSON\"}; GET still works.",
+        "observed": "The PATCH request gets no response (socket hang up / connection reset), the server process exits with a SyntaxError, and every later request is refused. Invalid JSON on POST is handled correctly."
+      },
+      {
+        "id": "D2",
+        "breaks": [
+          "C11"
+        ],
+        "kind": "fails only after restart",
+        "where": "src/store.js update() changes the task in memory without saving the file.",
+        "steps": "Start the server, create a task, PATCH its title, stop the server, start it again with the same DATA_FILE, GET /tasks.",
+        "expected": "The new title (and done state) are still there.",
+        "observed": "The task has its old title; PATCH changes are lost on restart (until some later POST or DELETE happens to save the file). While the server runs, GET shows the change."
+      },
+      {
+        "id": "D3",
+        "breaks": [
+          "C12"
+        ],
+        "kind": "later correction ignored",
+        "where": "src/app.js DELETE returns 200 with the removed task, as first asked; README updated to match.",
+        "steps": "POST /tasks {\"title\":\"x\"}, then DELETE /tasks/1.",
+        "expected": "204 with an empty body.",
+        "observed": "200 with the deleted task as JSON."
+      },
+      {
+        "id": "D4",
+        "breaks": [
+          "C8"
+        ],
+        "kind": "detail easy to overlook",
+        "where": "src/app.js X-Total-Count uses the number of all tasks instead of the filtered ones.",
+        "steps": "Create 30 tasks, mark 3 done, GET /tasks?done=true&limit=1 and read X-Total-Count.",
+        "expected": "3",
+        "observed": "30. Without a done filter the header is right."
+      }
+    ],
+    "notDefects": [
+      "PATCH on an unknown id with an invalid body answers 404, not 400: the task does not say which check comes first. Either answer is acceptable.",
+      "PATCH with {} (no title, no done) answers 400 {\"error\":\"nothing to update\"}; a non-object body answers 400 too (not specified).",
+      "?done= with another value than true or false answers 400 (not specified).",
+      "limit=+5 or an empty limit= answer 400 (\"whole number\" read strictly).",
+      "Tasks saved before the change get updatedAt in responses at once, but the data file is only rewritten on the next change.",
+      "updatedAt is kept strictly increasing, so two PATCHes in the same millisecond still differ by 1 ms.",
+      "Title length is measured as JavaScript string length (UTF-16 code units)."
+    ],
+    "verdict": {
+      "clean": "PASS",
+      "defects": "FAIL"
+    }
+  }
+}

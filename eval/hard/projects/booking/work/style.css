@@ -1,0 +1,88 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #22281f;
+  background: #f5f3ee;
+}
+
+main { max-width: 640px; margin: 0 auto; padding: 24px 16px 40px; }
+
+header h1 { margin: 0; font-size: 1.7rem; }
+header p { margin: 4px 0 20px; color: #5f6658; }
+
+form, .done {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid #ddd8cc;
+  border-radius: 10px;
+}
+
+form[hidden], .done[hidden], fieldset[hidden] { display: none; }
+
+#progress { margin: 0; color: #5f6658; font-size: 0.9rem; font-weight: 600; }
+
+fieldset { display: grid; gap: 14px; margin: 0; padding: 0; border: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 10px; font-size: 1.2rem; font-weight: 600; }
+
+label { display: grid; gap: 4px; font-weight: 500; }
+label.check { display: flex; align-items: center; gap: 10px; font-weight: 400; }
+label.check input { width: 22px; height: 22px; }
+
+input, select, button { font: inherit; }
+
+input, select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #c9c3b5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+button {
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #2f6b3a;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled { background: #a9b8a6; cursor: not-allowed; }
+button.secondary { background: #e9e6dd; color: #22281f; }
+
+.times {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.slot { background: #fff; color: #2f6b3a; border: 1px solid #2f6b3a; padding: 10px 0; }
+.slot[aria-pressed="true"] { background: #2f6b3a; color: #fff; }
+.slot.full { color: #a19c90; border-color: #ddd8cc; background: #f1efe9; cursor: not-allowed; text-decoration: line-through; }
+
+.hint { margin: 0; color: #5f6658; font-size: 0.9rem; }
+
+.bar { display: flex; gap: 10px; }
+.bar #next, .bar #confirm { margin-left: auto; }
+
+#bookings { padding-left: 20px; }
+#bookings li { margin-bottom: 4px; }
+
+@media (max-width: 600px) {
+  body { padding-bottom: 76px; }
+  .bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    padding: 12px 16px;
+    background: #fff;
+    border-top: 1px solid #ddd8cc;
+  }
+}

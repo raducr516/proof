@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expenses</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Expenses</h1>
+    <form id="expense-form" novalidate>
+      <label>Date <input name="date" type="date" required></label>
+      <label>Description <input name="description" maxlength="80" required></label>
+      <label>Amount <input name="amount" inputmode="decimal" required></label>
+      <label>Category <select name="category"></select></label>
+      <p id="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="submit">Add expense</button>
+      </div>
+    </form>
+    <ul id="list"></ul>
+    <p id="total"></p>
+  </main>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

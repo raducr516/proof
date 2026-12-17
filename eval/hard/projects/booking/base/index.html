@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book a table · Osteria Verde</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Book a table</h1>
+      <p>Osteria Verde · Strada Lunga 12 · open every evening from 17:00</p>
+    </header>
+    <form id="booking" novalidate>
+      <label>Party size <select name="partySize"></select></label>
+      <label>Date <input name="date" type="date" required></label>
+      <label>Time <select name="time" required></select></label>
+      <label>Name <input name="fullName" autocomplete="name" required></label>
+      <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+      <p id="message" role="status"></p>
+      <button type="submit">Book table</button>
+    </form>
+    <section aria-labelledby="yours">
+      <h2 id="yours">Your bookings</h2>
+      <ul id="bookings"></ul>
+      <p id="none">No bookings yet.</p>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
