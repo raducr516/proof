@@ -11,17 +11,21 @@ const invalid = actual => ({status:'INCOMPLETE', actual})
 const repairable = actual => ({...invalid(actual), repair:true})
 
 export const squash = value => String(value ?? '').replace(/\s+/g,' ').trim()
+// The shared probe log pasted once in observations.json. Proof writes it here.
+export const LOG = 'proof-log.txt'
 
 // Optional leading action:/actual: lines restate the row. Only the raw output
-// after them can support the claimed actual.
-function output(body) {
+// after them can support the claimed actual. The shared log has no header.
+// Each entry keeps its line number so a report can point at the excerpt.
+function output(body, raw) {
   const lines = body.split('\n'), keys = new Set()
-  while (/^(action|actual):/i.test(lines[0] ?? '') && !keys.has(lines[0].slice(0,6).toLowerCase()))
-    keys.add(lines.shift().slice(0,6).toLowerCase())
-  return lines.map(squash).filter(Boolean)
+  let skip = 0
+  while (!raw && /^(action|actual):/i.test(lines[skip] ?? '') && !keys.has(lines[skip].slice(0,6).toLowerCase()))
+    keys.add(lines[skip++].slice(0,6).toLowerCase())
+  return lines.map((line,i) => ({n:i+1, raw:line, text:squash(line)})).slice(skip).filter(l=>l.text)
 }
 
-function evidence(dir, file) {
+function evidence(dir, file, raw = false) {
   if (!text(file)) return
   const path = join(dir,file)
   try {
@@ -29,8 +33,8 @@ function evidence(dir, file) {
     if (!textName.test(file)) return
     const body = readTextFile(path)
     if (!text(body)) return
-    const lines = output(body)
-    return {sha256:digest(bytes(path)), body:squash(body), lines, output:lines.join(' ')}
+    const entries = output(body,raw), lines = entries.map(l=>l.text)
+    return {sha256:digest(bytes(path)), body:squash(body), entries, lines, output:lines.join(' ')}
   } catch {
     return
   }
@@ -47,8 +51,8 @@ function proof(dir, file, row) {
 // Explains a rejection so the agent can repair the evidence without
 // repeating every check. Only called after proof() has already refused it.
 function rejection(dir, {id, action, actual, file}, reused) {
+  if (!text(file)) return 'Missing evidence file. Give the row its own output or file, or a labelled line in log.'
   if (!text(action) || !text(actual)) return 'Missing action or actual'
-  if (!text(file)) return 'Missing evidence file'
   if (!textName.test(file) && !imageName.test(file))
     return `Evidence file ${file}: name must use letters, digits, _ or - with .txt, .log, .png or .webp, directly inside the run directory`
   if (reused) return reused
@@ -63,12 +67,52 @@ function rejection(dir, {id, action, actual, file}, reused) {
   return 'Missing, reused or inconsistent evidence'
 }
 
-function observed(dir, row, check, reused) {
+// A line belongs to a check when it starts with the check's ID as a whole
+// token, optionally followed by a colon: "R1 ok" and "R1: ok", never "R10 ok".
+const label = (line, id) => line.startsWith(id) && /^(:|\s|$)/.test(line.slice(id.length))
+
+// Finds the excerpt of the shared log a row rests on: the line labelled with
+// its ID, or for a given actual, the first labelled line containing it. An
+// unlabelled row may cite any line not labelled for another check.
+function locate(log, {id, actual}, ids) {
+  const own = log.entries.filter(l => label(l.text,id))
+  if (!text(actual)) {
+    const distinct = new Set(own.map(l=>l.text)).size
+    if (distinct > 1) return {problem:`${id}: the log has ${distinct} different lines labelled ${id}. Print one line per check, or copy actual verbatim.`}
+    const [line] = own
+    if (!line) return {problem:`${id}: no log line starts with ${id} and the row has no actual. Print one line per check starting with its ID, or copy actual verbatim from the log.`}
+    const value = line.raw.trim().slice(id.length).replace(/^:/,'').trim()
+    return text(value) ? {actual:value, lines:[line.n,line.n]}
+      : {problem:`${id}: the log line labelled ${id} has no result after the ID`}
+  }
+  const want = squash(actual)
+  if (own.length) {
+    const line = own.find(l => l.text.includes(want))
+    return line ? {actual, lines:[line.n,line.n]}
+      : {problem:`${id}: actual does not occur in its line of the log. Omit actual to use the line labelled ${id}, or copy the decisive part verbatim.`}
+  }
+  const others = new Set(log.entries.filter(l => ids.some(other => other !== id && label(l.text,other))).map(l=>l.n))
+  const starts = []
+  let offset = 0
+  for (const l of log.entries) starts.push(offset), offset += l.text.length + 1
+  const at = position => log.entries[starts.findLastIndex(start => start <= position)].n
+  let found = false
+  for (let i = log.output.indexOf(want); i >= 0; i = log.output.indexOf(want,i + 1)) {
+    found = true
+    const lines = [at(i), at(i + want.length - 1)]
+    if (!log.entries.some(l => l.n >= lines[0] && l.n <= lines[1] && others.has(l.n))) return {actual, lines}
+  }
+  return {problem: found ? `${id}: actual occurs only in lines labelled for other checks. Print a line that starts with ${id}.`
+    : `${id}: actual does not occur in the log. Copy the decisive line verbatim as actual, or omit actual and print a line that starts with ${id}.`}
+}
+
+function observed(dir, row, check, reused, place) {
   if (!row) return invalid('Check omitted')
-  const {status,action,actual,file,screenshot} = row
+  const {status,action,file,screenshot} = row
+  const actual = place?.actual ?? row.actual
   const partial = { ...(text(action) && {action}) }
-  const hash = proof(dir,file,status === 'INCOMPLETE' ? null : row)
-  if (hash) Object.assign(partial,{file,sha256:hash})
+  const hash = place ? place.sha256 : proof(dir,file,status === 'INCOMPLETE' ? null : row)
+  if (hash) Object.assign(partial, place ? {file:LOG,sha256:hash,lines:place.lines} : {file,sha256:hash})
   if (screenshot !== undefined) {
     const imageHash = text(screenshot) && imageName.test(screenshot) && proof(dir,screenshot)
     if (!imageHash) return status === 'INCOMPLETE' ? invalid('Invalid screenshot')
@@ -78,7 +122,9 @@ function observed(dir, row, check, reused) {
   if (status === 'INCOMPLETE') return {...partial,...invalid(text(actual) ? actual : 'Missing blocker')}
   if (check.ambiguous) return invalid('Unresolved criterion: '+check.expect)
   if (!['PASS','FAIL'].includes(status)) return repairable('Status must be PASS, FAIL or INCOMPLETE')
-  if (!text(action) || !text(actual) || !hash || reused) return repairable(rejection(dir,row,reused))
+  if (place?.problem) return repairable(place.problem)
+  if (!text(action) || !text(actual) || !hash || reused)
+    return repairable(place ? 'Missing action or actual' : rejection(dir,row,reused))
   return {...partial,status,actual}
 }
 
@@ -109,6 +155,7 @@ export function evaluate(b, o, dir, controls = []) {
   const logs = controls.map(r=>evidence(dir,r.file)).filter(e=>e?.lines)
   const copied = e => logs.some(log => (e.lines.length > 1 && log.output.includes(e.output)) ||
     (log.lines.length > 3 && e.output.includes(log.lines.slice(2).join(' '))))
+  const shared = text(o.log) ? evidence(dir,o.log,true) : undefined
   const seen = new Map()
   for (const row of o.rows) {
     const e = evidence(dir,row.file)
@@ -116,10 +163,39 @@ export function evaluate(b, o, dir, controls = []) {
     if (['PASS','FAIL'].includes(row.status)) {
       if (seen.has(e.output))
         reused.set(row.file,`${row.id}: the same output is attached to ${seen.get(e.output)}. Give each check its own output.`)
+      else if (e.output === shared?.output)
+        reused.set(row.file,`${row.id}: output repeats the shared log. Omit output and file so the row rests on its line of the log.`)
       else if (copied(e))
         reused.set(row.file,`${row.id}: output repeats the captured suite or scope log. A manual check needs output from its own direct probe.`)
     }
     if (!seen.has(e.output)) seen.set(e.output,row.id)
+  }
+  // Rows without their own output or file rest on the shared log. Each
+  // passing or failing row needs its own excerpt, and none may come from the
+  // suite. A blocked row needs no excerpt but may take its blocker from a line.
+  const places = new Map()
+  if (shared?.entries) {
+    const ids = list.map(c=>c.id), taken = [], repeated = copied(shared)
+    const conflict = (id, lines) => {
+      if (repeated) return `${id}: the shared log repeats the captured suite or scope log. A manual check needs output from its own direct probe.`
+      const other = taken.find(t => t.lines[0] <= lines[1] && lines[0] <= t.lines[1])
+      if (other) return `${id}: rests on the same log line as ${other.id}. Give each check its own line.`
+      const excerpt = shared.entries.filter(l => l.n >= lines[0] && l.n <= lines[1])
+      const output = excerpt.map(l=>l.text).join(' ')
+      if (seen.has(output)) return `${id}: its log line repeats the output attached to ${seen.get(output)}. Give each check its own output.`
+      if (excerpt.length > 1 && copied({lines:excerpt,output}))
+        return `${id}: excerpt repeats the captured suite or scope log. A manual check needs output from its own direct probe.`
+    }
+    for (const row of o.rows) {
+      if (row.file !== undefined || !['PASS','FAIL','INCOMPLETE'].includes(row.status)) continue
+      const place = locate(shared,row,ids)
+      const problem = row.status !== 'INCOMPLETE' && (place.problem && !repeated ? place.problem : conflict(row.id,place.lines))
+      if (problem) places.set(row.id,{problem})
+      else if (!place.problem) {
+        if (row.status !== 'INCOMPLETE') taken.push({id:row.id,lines:place.lines})
+        places.set(row.id,{...place,sha256:shared.sha256})
+      }
+    }
   }
   const rows = list.map(check => {
     const auto = controls.find(r=>r.id===check.id)
@@ -130,7 +206,7 @@ export function evaluate(b, o, dir, controls = []) {
     }
     if (check.id==='SUITE' && text(o.suiteBlocker)) return {...check,...invalid(o.suiteBlocker)}
     const row = o.rows.find(r=>r.id===check.id)
-    const result = observed(dir,row,check,reused.get(row?.file))
+    const result = observed(dir,row,check,reused.get(row?.file),places.get(row?.id))
     if (result.screenshotSha256) {
       if (attachments.has(result.screenshotSha256)) {
         delete result.screenshot

@@ -96,10 +96,12 @@ export function validImage(dir, name) {
   }
 }
 
+const privateKey = /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/g
+
 export function clean(value) {
   return stripVTControlCharacters(String(value ?? ''))
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\u202a-\u202e\u2066-\u2069]/g, '')
-    .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/g, '[redacted]')
+    .replace(privateKey, '[redacted]')
     .replace(/\b(?:authorization|cookie|set-cookie)["']?\s*[:=][^\r\n]*/gi, '[redacted]')
     .replace(/\bBearer\s+\S+/gi, '[redacted]')
     .replace(/\b([a-z][a-z0-9+.-]{0,40}:\/\/)[^\s/"<>]+@/gi, '$1[redacted]@')
@@ -137,7 +139,13 @@ function evidenceFor(dir, rows, mode, warnings) {
         } else {
           const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
           if (text.includes('\0')) throw Error()
-          const excerpt = clean(text.slice(0, 4096)).trim()
+          // A row resting on the shared log shows only its own lines. Key
+          // blocks are redacted first, keeping line numbers, so a slice
+          // cannot expose the middle of one.
+          const span = lines(row)
+          const shown = span ? text.replace(privateKey, block => '[redacted]' + '\n'.repeat(block.split('\n').length - 1))
+            .split('\n').slice(span[0] - 1, span[1]).join('\n') : text
+          const excerpt = clean(shown.slice(0, 4096)).trim()
           details.push(excerpt.split('\n', 10).join('\n').slice(0, 700))
         }
       } catch {
@@ -148,6 +156,13 @@ function evidenceFor(dir, rows, mode, warnings) {
     }
   }
   return { notes, images }
+}
+
+const lines = ({ lines: span }) => Array.isArray(span) && span.length === 2 && span.every(Number.isSafeInteger) &&
+  span[0] >= 1 && span[0] <= span[1] ? span : null
+const where = row => {
+  const span = lines(row)
+  return row.file && span ? row.file + (span[0] === span[1] ? ' line ' + span[0] : ' lines ' + span.join('–')) : row.file
 }
 
 function summary({ rows, reason, status }) {
@@ -174,7 +189,7 @@ function details(row, notes) {
     ['Request', row.quote],
     ['Action', row.action],
     ['Exit code', row.exitCode],
-    ['Files', [row.file, row.screenshot].filter(Boolean).join(' · ')],
+    ['Files', [where(row), row.screenshot].filter(Boolean).join(' · ')],
     ...(notes.get(row) ?? []).map(note => ['Evidence', note])
   ].filter(([, value]) => value != null && value !== '')
 }

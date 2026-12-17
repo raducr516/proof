@@ -171,3 +171,17 @@ test('local Chromium prints a private PDF without retaining intermediate HTML', 
   assert.equal(statSync(join(dir, 'report.pdf')).mode & 0o077, 0)
   assert.equal(existsSync(join(dir, 'report.html')), false)
 })
+
+test('a row on the shared log shows only its lines and never part of a key block', async t => {
+  const { dir, read, write } = fixture(t)
+  const log = 'R1 saved\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC\n-----END PRIVATE KEY-----\nR2 kept\n'
+  write('proof-log.txt', log)
+  const row = (id, lines) => ({ id, status: 'FAIL', file: 'proof-log.txt', sha256: hash(log), lines })
+  await writeReports({ run: 'r', status: 'FAIL', rows: [row('R1', [1, 1]), row('R2', [3, 3]), row('R3', [5, 5])] }, dir, { md: true })
+  const md = read('md')
+  assert.doesNotMatch(md, /MIIEvQ/)
+  assert.match(md, /proof-log\.txt line 5/)
+  const r1 = md.split('\n## ').find(s => s.startsWith('R1\n'))
+  assert.match(r1, /R1 saved/)
+  assert.doesNotMatch(r1, /R2 kept/)
+})

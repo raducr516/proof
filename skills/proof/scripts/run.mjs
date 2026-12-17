@@ -4,7 +4,7 @@ import { bytes, create, digest, read } from './files.mjs'
 import { outside, snapshot, scope, stable } from './state.mjs'
 import { checks, text } from './contract.mjs'
 import { capture } from './capture.mjs'
-import { evaluate, squash, verifyArtifacts } from './verdict.mjs'
+import { LOG, evaluate, squash, verifyArtifacts } from './verdict.mjs'
 import { config } from './config.mjs'
 
 const present = (dir,name) => existsSync(join(dir,name))
@@ -60,13 +60,26 @@ function fingerprint(dir) {
   return Object.fromEntries(inputs.map(name=>[name,present(dir,name) ? hash(dir,name) : null]))
 }
 
+const limit = 4 * 1024 * 1024
+function rewrite(dir, file, content) {
+  if (present(dir,file)) unlinkSync(join(dir,file))
+  create(dir,file,content)
+}
+
 // Rows may carry direct output inline. Proof writes the evidence file itself
 // with a one-line action and actual header. The evaluator only accepts an
-// actual found in the output below it. The run is still open, so a repaired
-// row simply rewrites its own file.
-function inline(dir, rows) {
+// actual found in the output below it. A shared log is written unchanged to
+// its own file, and rows without output or file take their excerpt from it.
+// The run is still open, so a repaired row simply rewrites its own file.
+function inline(dir, observations) {
   const repair = []
-  const out = rows.map(row => {
+  let log
+  if ('log' in observations) {
+    if (!text(observations.log)) repair.push({id:'log',problem:'log must be the probe output pasted as one non-empty string'})
+    else if (Buffer.byteLength(observations.log) > limit) repair.push({id:'log',problem:'log is over 4 MiB. Keep only the probe output.'})
+    else rewrite(dir,LOG,observations.log.replace(/\n?$/,'\n')), log = LOG
+  }
+  const rows = observations.rows.map(row => {
     if (typeof row?.file === 'string' && row.file.startsWith('proof-'))
       return repair.push({id:row.id,problem:'File names starting with proof- are reserved for inline output'}), row
     if (row?.output === undefined) return row
@@ -77,13 +90,12 @@ function inline(dir, rows) {
     if (!/^[A-Z0-9]+$/.test(row.id)) return repair.push({id:row.id,problem:'Invalid row ID for inline output'}), rest
     const file = 'proof-'+row.id+'.txt'
     const content = `action: ${squash(rest.action)}\nactual: ${squash(rest.actual)}\n\n${output.replace(/\n?$/,'\n')}`
-    if (Buffer.byteLength(content) > 4 * 1024 * 1024)
+    if (Buffer.byteLength(content) > limit)
       return repair.push({id:row.id,problem:row.id+': output is over 4 MiB. Keep only the relevant part.'}), rest
-    if (present(dir,file)) unlinkSync(join(dir,file))
-    create(dir,file,content)
+    rewrite(dir,file,content)
     return {...rest,file}
   })
-  return {rows:out,repair}
+  return {rows,log,repair}
 }
 
 export function finish(dir) {
@@ -102,8 +114,8 @@ export function finish(dir) {
   } catch (error) {
     return open([{id:'observations.json',problem:error.message}])
   }
-  const written = inline(dir,raw.rows)
-  const o = {...raw,rows:written.rows}
+  const written = inline(dir,raw)
+  const o = {...raw,rows:written.rows,log:written.log}
   const controls = []
   if (source['suite.json'] || source['suite.sha256'] || present(dir,'suite.log')) {
     if (bytes(join(dir,'suite.sha256')).toString() !== source['suite.json'])

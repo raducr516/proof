@@ -29,10 +29,12 @@ test('published skill example actually runs with fresh evidence and captured sui
   f.write('brief.json',{...brief,run:f.run})
   f.source('validator.mjs',"export const validate = x => x.includes('@')")
   f.init(); f.exec()
-  const actual = execFileSync(process.execPath,['--input-type=module','-e',
-    "import {validate} from './validator.mjs'; console.log(validate('abc'))"],{cwd:f.cwd,encoding:'utf8'}).trim()
-  assert.equal(actual,observations.rows[0].actual)
+  const log = execFileSync(process.execPath,['--input-type=module','-e',
+    "import {validate} from './validator.mjs'; console.log(\"R1 validate('abc') = \" + validate('abc'))"],{cwd:f.cwd,encoding:'utf8'})
+  assert.equal(log,observations.log+'\n')
+  assert.deepEqual(Object.keys(observations.rows[0]).sort(),['action','id','status'])
   f.write('observations.json',{...observations,run:f.run})
-  assert.ok(observations.rows[0].output.endsWith(actual))
-  assert.deepEqual(f.finish(0).rows.map(r=>r.id),['R1','SUITE','SCOPE'])
+  const report = f.finish(0)
+  assert.deepEqual(report.rows.map(r=>[r.id,r.status]),[['R1','PASS'],['SUITE','PASS'],['SCOPE','PASS']])
+  assert.equal(report.rows[0].actual,"validate('abc') = false")
 })
