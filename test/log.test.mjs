@@ -136,7 +136,7 @@ test('a missing or empty log names the rows that rely on it', t => {
   for (const log of ['',' \n',42]) {
     f.log(log,[pass('R1'),pass('R2')])
     const open = f.finish(2)
-    assert.deepEqual(open.repair.map(r=>r.id),['log','R1','R2'])
+    assert.deepEqual(open.repair.map(r=>r.id),['log'])
   }
   f.write('observations.json',{run:f.run,rows:[pass('R1'),pass('R2')]})
   assert.match(problems(f.finish(2)),/R1 Missing evidence/)

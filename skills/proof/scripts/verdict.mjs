@@ -3,7 +3,7 @@ import { checks, text } from './contract.mjs'
 import { bytes, digest, readTextFile } from './files.mjs'
 import { validImage } from './reports.mjs'
 
-const textName = /^[a-zA-Z0-9_-]+\.(txt|log)$/
+export const textName = /^[a-zA-Z0-9_-]+\.(txt|log)$/
 const imageName = /^[a-zA-Z0-9_-]+\.(png|webp)$/
 const invalid = actual => ({status:'INCOMPLETE', actual})
 // A claimed PASS/FAIL whose evidence is malformed can be repaired before the
@@ -50,48 +50,77 @@ function proof(dir, file, row) {
 
 // Explains a rejection so the agent can repair the evidence without
 // repeating every check. Only called after proof() has already refused it.
+// Lists every problem it can see, so one repair round is enough.
 function rejection(dir, {id, action, actual, file}, reused) {
-  if (!text(file)) return 'Missing evidence file. Give the row its own output or file, or a labelled line in log.'
-  if (!text(action) || !text(actual)) return 'Missing action or actual'
+  const problems = []
+  if (!text(file)) problems.push(`Missing evidence file. Print a log line starting with ${id}, or give the row its own output or file.`)
+  if (!text(action)) problems.push('Missing action or actual: add action, the command or steps run.')
+  if (!text(actual) && text(file)) problems.push('Missing action or actual: add actual, the decisive line copied verbatim from the output.')
+  if (!text(file)) return problems.join(' ')
+  const done = last => [...problems,last].join(' ')
   if (!textName.test(file) && !imageName.test(file))
-    return `Evidence file ${file}: name must use letters, digits, _ or - with .txt, .log, .png or .webp, directly inside the run directory`
-  if (reused) return reused
-  if (imageName.test(file)) return `Evidence file ${file} is missing or not a valid static image`
+    return done(`Evidence file ${file}: name must use letters, digits, _ or - with .txt, .log, .png or .webp, directly inside the run directory`)
+  if (reused) return done(reused)
+  if (imageName.test(file)) return done(`Evidence file ${file} is missing or not a valid static image`)
   const e = evidence(dir,file)
   const source = file.startsWith('proof-') ? 'its output' : `the output in ${file} (header lines do not count)`
-  if (!e) return file.startsWith('proof-') ? `${id}: output is empty or not UTF-8 text under 4 MiB`
-    : `Evidence file ${file} is missing, empty or unreadable as UTF-8 text`
-  if (!e.body.includes(squash(action))) return `Evidence file ${file} does not contain the exact action text`
-  if (!e.output.includes(squash(actual)))
-    return `${id}: actual does not occur in ${source}. Copy the decisive line from the output verbatim as actual and put interpretation in the report.`
-  return 'Missing, reused or inconsistent evidence'
+  if (!e) return done(file.startsWith('proof-') ? `${id}: output is empty or not UTF-8 text under 4 MiB`
+    : `Evidence file ${file} is missing, empty or unreadable as UTF-8 text`)
+  if (text(action) && !e.body.includes(squash(action)))
+    problems.push(`Evidence file ${file} does not contain the exact action text. Start it with the line action: <action>.`)
+  if (text(actual) && !e.output.includes(squash(actual)))
+    problems.push(`${id}: actual does not occur in ${source}. Copy the decisive line from the output verbatim as actual and put interpretation in the report.`)
+  return problems.length ? problems.join(' ') : 'Missing, reused or inconsistent evidence'
 }
 
-// A line belongs to a check when it starts with the check's ID as a whole
-// token, optionally followed by a colon: "R1 ok" and "R1: ok", never "R10 ok".
-const label = (line, id) => line.startsWith(id) && /^(:|\s|$)/.test(line.slice(id.length))
+// Checks that may share a line with one requirement. Each tests input through
+// the public interface, which a requirement's line can show. DESKTOP, MOBILE,
+// CONSOLE, NETWORK and OVERFLOW sum up whole flows or one viewport, so a line
+// about one requirement, or naming two viewports at once, cannot prove them.
+const SHAREABLE = ['HTTP','EXIT','BOUNDARY']
+
+// A line belongs to the checks it starts with: one ID as a whole token,
+// "R1 ok" or "R1: ok" but never "R10 ok", or IDs joined by commas when one
+// observation proves several, "R5, HTTP: 400". Grouped contexts such as
+// "R1 desktop, mobile: ok" are values, since only check IDs count as labels.
+function labels(raw, ids) {
+  const line = raw.trim()
+  const match = /^([A-Z][A-Z0-9]*)((?:\s*,\s*[A-Z][A-Z0-9]*)*)(?=[:\s]|$)/.exec(line)
+  if (!match || !ids.includes(match[1])) return {ids:[]}
+  const tokens = [match[1],...match[2].split(',').slice(1).map(t=>t.trim())]
+  const value = line.slice(match[0].length).replace(/^:/,'').trim()
+  if (tokens.length === 1) return {ids:tokens, value}
+  const own = [...new Set(tokens.filter(t=>ids.includes(t)))]
+  const name = tokens.join(', ')
+  const problem = own.length < tokens.length ? `the line labelled ${name} names ${tokens.filter(t=>!ids.includes(t)||tokens.indexOf(t)!==tokens.lastIndexOf(t)).join(', ')}, which is not a check of this run or is repeated`
+    : own.filter(t=>/^R\d+$/.test(t)).length > 1 ? `the line labelled ${name} carries more than one requirement. Print each requirement on its own line.`
+    : own.some(t=>!/^R\d+$/.test(t) && !SHAREABLE.includes(t)) ? `the line labelled ${name} shares ${own.filter(t=>!/^R\d+$/.test(t) && !SHAREABLE.includes(t)).join(', ')}, which needs its own line. Only HTTP, EXIT or BOUNDARY may share a line, with one requirement.`
+    : undefined
+  return {ids:own, value, ...(problem && {problem})}
+}
 
 // Finds the excerpt of the shared log a row rests on: the line labelled with
 // its ID, or for a given actual, the first labelled line containing it. An
 // unlabelled row may cite any line not labelled for another check.
 function locate(log, {id, actual}, ids) {
-  const own = log.entries.filter(l => label(l.text,id))
+  const own = log.entries.filter(l => l.ids.includes(id))
+  const shared = line => line.problem ? {problem:`${id}: ${line.problem}`}
+    : {lines:[line.n,line.n], with:line.ids.filter(other=>other!==id)}
   if (!text(actual)) {
     const distinct = new Set(own.map(l=>l.text)).size
     if (distinct > 1) return {problem:`${id}: the log has ${distinct} different lines labelled ${id}. Print one line per check, or copy actual verbatim.`}
     const [line] = own
     if (!line) return {problem:`${id}: no log line starts with ${id} and the row has no actual. Print one line per check starting with its ID, or copy actual verbatim from the log.`}
-    const value = line.raw.trim().slice(id.length).replace(/^:/,'').trim()
-    return text(value) ? {actual:value, lines:[line.n,line.n]}
-      : {problem:`${id}: the log line labelled ${id} has no result after the ID`}
+    return !text(line.value) ? {problem:`${id}: the log line labelled ${id} has no result after the ID`}
+      : {actual:line.value, ...shared(line)}
   }
   const want = squash(actual)
   if (own.length) {
     const line = own.find(l => l.text.includes(want))
-    return line ? {actual, lines:[line.n,line.n]}
+    return line ? {actual, ...shared(line)}
       : {problem:`${id}: actual does not occur in its line of the log. Omit actual to use the line labelled ${id}, or copy the decisive part verbatim.`}
   }
-  const others = new Set(log.entries.filter(l => ids.some(other => other !== id && label(l.text,other))).map(l=>l.n))
+  const others = new Set(log.entries.filter(l => l.ids.some(other => other !== id)).map(l=>l.n))
   const starts = []
   let offset = 0
   for (const l of log.entries) starts.push(offset), offset += l.text.length + 1
@@ -102,7 +131,7 @@ function locate(log, {id, actual}, ids) {
     const lines = [at(i), at(i + want.length - 1)]
     if (!log.entries.some(l => l.n >= lines[0] && l.n <= lines[1] && others.has(l.n))) return {actual, lines}
   }
-  return {problem: found ? `${id}: actual occurs only in lines labelled for other checks. Print a line that starts with ${id}.`
+  return {problem: found ? `${id}: actual occurs only in lines labelled for other checks. Print a line that starts with ${id}, or label that line with both IDs, such as "R5, HTTP: ...", when it proves both.`
     : `${id}: actual does not occur in the log. Copy the decisive line verbatim as actual, or omit actual and print a line that starts with ${id}.`}
 }
 
@@ -118,18 +147,25 @@ function observed(dir, row, check, reused, place) {
   const partial = { ...(text(action) && {action}) }
   const hash = place ? place.sha256 : proof(dir,file,status === 'INCOMPLETE' ? null : row)
   if (hash) Object.assign(partial, place ? {file:LOG,sha256:hash,lines:place.lines} : {file,sha256:hash})
+  // Every problem of a claimed PASS or FAIL is listed at once. A quiet place
+  // means its evidence is already named for repair elsewhere, such as a broken
+  // log, so only the row's own problems are added.
+  const problems = []
   if (screenshot !== undefined) {
     const imageHash = text(screenshot) && imageName.test(screenshot) && proof(dir,screenshot)
-    if (!imageHash) return status === 'INCOMPLETE' ? invalid('Invalid screenshot')
-      : repairable(`Screenshot ${screenshot} is missing or not a valid static PNG/WebP with a simple name`)
-    Object.assign(partial,{screenshot,screenshotSha256:imageHash})
+    if (!imageHash && status === 'INCOMPLETE') return invalid('Invalid screenshot')
+    if (!imageHash) problems.push(`Screenshot ${screenshot} is missing or not a valid static PNG/WebP with a simple name.`)
+    else Object.assign(partial,{screenshot,screenshotSha256:imageHash})
   }
   if (status === 'INCOMPLETE') return {...partial,...invalid(text(actual) ? actual : 'Missing blocker')}
   if (check.ambiguous) return invalid('Unresolved criterion: '+check.expect)
-  if (!['PASS','FAIL'].includes(status)) return repairable('Status must be PASS, FAIL or INCOMPLETE')
-  if (place?.problem) return repairable(place.problem)
-  if (!text(action) || !text(actual) || !hash || reused)
-    return repairable(place ? 'Missing action or actual' : rejection(dir,row,reused))
+  if (!['PASS','FAIL'].includes(status)) problems.push('Status must be PASS, FAIL or INCOMPLETE.')
+  if (place && !text(action))
+    problems.push('Missing action or actual: add action to the row, or one top-level action for all rows resting on the log.')
+  if (place?.problem) problems.push(place.problem)
+  else if (!place && (!text(action) || !text(actual) || !hash || reused)) problems.push(rejection(dir,row,reused))
+  if (problems.length) return repairable(problems.join(' '))
+  if (place?.quiet) return {...repairable('Evidence named for repair above'), quiet:true}
   return {...partial,status,actual}
 }
 
@@ -163,6 +199,8 @@ export function evaluate(b, o, dir, controls = []) {
   const copied = e => logs.some(log => (e.lines.length > 1 && log.output.includes(e.output)) ||
     (log.lines.length > 3 && e.output.includes(log.lines.slice(2).join(' '))))
   const shared = text(o.log) ? evidence(dir,o.log,true) : undefined
+  // With log and logFile together, a row may not repeat either part alone.
+  const parts = (o.parts ?? []).map(part => output(part,true).map(l=>l.text).join(' '))
   const seen = new Map()
   for (const row of o.rows) {
     const e = evidence(dir,row.file)
@@ -170,7 +208,7 @@ export function evaluate(b, o, dir, controls = []) {
     if (['PASS','FAIL'].includes(row.status)) {
       if (seen.has(e.output))
         reused.set(row.file,`${row.id}: the same output is attached to ${seen.get(e.output)}. Give each check its own output.`)
-      else if (e.output === shared?.output)
+      else if (e.output === shared?.output || parts.includes(e.output))
         reused.set(row.file,`${row.id}: output repeats the shared log. Omit output and file so the row rests on its line of the log.`)
       else if (copied(e))
         reused.set(row.file,`${row.id}: output repeats the captured suite or scope log. A manual check needs output from its own direct probe.`)
@@ -180,13 +218,19 @@ export function evaluate(b, o, dir, controls = []) {
   // Rows without their own output or file rest on the shared log. Each
   // passing or failing row needs its own excerpt, and none may come from the
   // suite. A blocked row needs no excerpt but may take its blocker from a line.
+  // Two rows share a line only when the line itself names both and they
+  // claim the same status, since it is one observation.
   const places = new Map()
   if (shared?.entries) {
     const ids = list.map(c=>c.id), taken = [], repeated = copied(shared)
-    const conflict = (id, lines) => {
+    for (const l of shared.entries) Object.assign(l,labels(l.raw,ids))
+    const conflict = ({id, status}, {lines, with: also = []}) => {
       if (repeated) return `${id}: the shared log repeats the captured suite or scope log. A manual check needs output from its own direct probe.`
-      const other = taken.find(t => t.lines[0] <= lines[1] && lines[0] <= t.lines[1])
-      if (other) return `${id}: rests on the same log line as ${other.id}. Give each check its own line.`
+      const other = taken.find(t => t.lines[0] <= lines[1] && lines[0] <= t.lines[1] &&
+        !(also.includes(t.id) && t.lines[0] === lines[0] && t.lines[1] === lines[1] && t.status === status))
+      if (other?.status !== status && also.includes(other?.id))
+        return `${id}: shares its line with ${other.id} but claims ${status} against ${other.status}. One observation gives both the same status, or print each on its own line.`
+      if (other) return `${id}: rests on the same log line as ${other.id}. Give each check its own line, or label one line with both when it proves both, such as "R5, HTTP: ...".`
       const excerpt = shared.entries.filter(l => l.n >= lines[0] && l.n <= lines[1])
       const output = excerpt.map(l=>l.text).join(' ')
       if (seen.has(output)) return `${id}: its log line repeats the output attached to ${seen.get(output)}. Give each check its own output.`
@@ -194,16 +238,17 @@ export function evaluate(b, o, dir, controls = []) {
         return `${id}: excerpt repeats the captured suite or scope log. A manual check needs output from its own direct probe.`
     }
     for (const row of o.rows) {
-      if (row.file !== undefined || !['PASS','FAIL','INCOMPLETE'].includes(row.status)) continue
+      if (row.file !== undefined) continue
       const place = locate(shared,row,ids)
-      const problem = row.status !== 'INCOMPLETE' && (place.problem && !repeated ? place.problem : conflict(row.id,place.lines))
+      const problem = row.status !== 'INCOMPLETE' && (place.problem && !repeated ? place.problem : conflict(row,place))
       if (problem) places.set(row.id,{problem})
       else if (!place.problem) {
-        if (row.status !== 'INCOMPLETE') taken.push({id:row.id,lines:place.lines})
+        if (['PASS','FAIL'].includes(row.status)) taken.push({id:row.id,status:row.status,lines:place.lines})
         places.set(row.id,{...place,sha256:shared.sha256})
       }
     }
   }
+  for (const id of o.quiet ?? []) places.set(id,{quiet:true})
   const rows = list.map(check => {
     const auto = controls.find(r=>r.id===check.id)
     if (auto) {

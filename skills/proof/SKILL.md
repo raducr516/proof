@@ -55,17 +55,18 @@ When a behavior must work in several contexts, state them in the brief and cover
 - **NETWORK, OVERFLOW** — For deep web checks, inspect unexpected new HTTP 4xx/5xx failures and test horizontal overflow on mobile. Exclude expected negative-test responses.
 - **HTTP, EXIT, BOUNDARY** — Test valid and invalid inputs through the public interface and capture the response, exit status or boundary behavior.
 
-Make one probe print one line for each manual check from init, starting with its ID and covering every context. Print a value once when contexts agree (`R1 desktop, mobile: Invalid email`), otherwise per context (`R2 desktop: Saved | mobile: Save covered`). DESKTOP, MOBILE and CONSOLE lines describe the flows this probe already ran. Print observed values, not conclusions. Paste the output once, unedited, as `log`. Rows then need only `id`, `status` and `action`, and Proof takes each `actual` from the line starting with that ID. With Playwright MCP, return the lines joined with `\n` as one string and paste the JSON string result as the value of `log`.
+Make one probe print one line per manual check from init, starting with its ID and covering every context. Print a value once when contexts agree (`R1 desktop, mobile: Invalid email`), otherwise per context (`R2 desktop: Saved | mobile: Save covered`). Label a line proving a requirement and HTTP, EXIT or BOUNDARY with both (`R5, HTTP: 400`). DESKTOP, MOBILE and CONSOLE lines describe the flows this probe already ran. Print observed values, not conclusions. Redirect shell probes into RUN as `logFile` (`node probe.mjs > "$RUN/probe.txt"`). Output only you see, as from Playwright MCP, goes unedited in `log` (lines joined with `\n`, one JSON string), beside any `logFile`.
 
-Exceptions: a check outside the probe gets the unedited output of its own command as `output`, with `actual` copied verbatim from it, or a `file` of raw output saved in RUN: .txt or .log under 4 MiB, first line `action: <action>`, simple name. A static PNG/WebP up to 8 MiB can be a `file` for a directly visible result or an optional `screenshot`. Attach each file once. Remove secrets, private paths and personal data before writing anything, including screenshots.
+Exceptions: a check outside the probe gets its own command's unedited output as `output`, with `actual` copied verbatim from it, or a raw output `file` in RUN: .txt or .log under 4 MiB, first line `action: <action>`, simple name. A static PNG/WebP up to 8 MiB can be a `file` for a directly visible result or an optional `screenshot`. Attach each file once. Remove secrets, private paths and personal data before writing anything, including screenshots.
 
-Write `observations.json` with the same run and a row for each manual check. A check you did not perform gets status INCOMPLETE with the concrete blocker as `actual`. For example:
+Write `observations.json` with the same run, passing checks resting on their line in `pass` with one shared `action`, and rows with `id` and `status` for other manual checks. A check you did not perform gets status INCOMPLETE with the concrete blocker as `actual`. For example:
 
 ```json
 {
   "run":"proof-example",
-  "log":"R1 validate('abc') = false",
-  "rows":[{"id":"R1","status":"PASS","action":"validate('abc')"}]
+  "logFile":"probe.txt",
+  "action":"node probe.mjs",
+  "pass":["R1"]
 }
 ```
 
@@ -77,6 +78,6 @@ node "$CLI" "$RUN"
 
 Proof writes report.json itself, so do not redirect stdout. `--md`, `--html`, `--pdf` or `--no-pdf` apply to one run. `replay "$RUN" --pdf` exports a sealed report later and `diff "$OLD" "$RUN"` compares sealed runs. Use a fresh run after source changes.
 
-If the result has `sealed:false`, the run is still open. Fix only the listed `repair` items from output you already captured, then run the same command again. Do not start a new run or retest.
+If the result has `sealed:false`, fix only the listed `repair` items from output already captured and run the same command again, without a new run or retest.
 
 Preserve the engine verdict. PASS = 0, FAIL = 1, INCOMPLETE = 2. If the engine cannot run, the run is invalidated or JSON is missing, report INCOMPLETE and the blocker. Never claim unconfirmed results. Report briefly: verdict, confirmed R items out of total, one line per check that is not PASS with its observation or blocker, limits, the next step, and absolute paths to actual report files with any export warning. For passing checks, IDs are enough. Stop without fixes.

@@ -31,8 +31,10 @@ test('published skill example actually runs with fresh evidence and captured sui
   f.init(); f.exec()
   const log = execFileSync(process.execPath,['--input-type=module','-e',
     "import {validate} from './validator.mjs'; console.log(\"R1 validate('abc') = \" + validate('abc'))"],{cwd:f.cwd,encoding:'utf8'})
-  assert.equal(log,observations.log+'\n')
-  assert.deepEqual(Object.keys(observations.rows[0]).sort(),['action','id','status'])
+  // The probe's output goes to the file named as logFile, and R1 is asserted only by its ID in pass.
+  f.write(observations.logFile,log)
+  assert.deepEqual(Object.keys(observations).sort(),['action','logFile','pass','run'])
+  assert.deepEqual(observations.pass,['R1'])
   f.write('observations.json',{...observations,run:f.run})
   const report = f.finish(0)
   assert.deepEqual(report.rows.map(r=>[r.id,r.status]),[['R1','PASS'],['SUITE','PASS'],['SCOPE','PASS']])
