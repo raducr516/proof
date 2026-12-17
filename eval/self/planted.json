@@ -1,0 +1,110 @@
+{
+  "hours-1": [
+    {
+      "id": "P1",
+      "condition": "exit with status 3 if any row was skipped",
+      "defect": "exits 0 with --json",
+      "file": "bin/hours.js",
+      "find": "if (errors.length > 0) process.exitCode = 3;",
+      "replace": "if (errors.length > 0 && !opts.json) process.exitCode = 3;"
+    },
+    {
+      "id": "P2",
+      "condition": "if either value isn't a real date, print \"invalid date: <value>\" and exit with status 2",
+      "defect": "--to is not checked",
+      "file": "bin/hours.js",
+      "find": "if (opts.to !== null && !isRealDate(opts.to)) fail(`invalid date: ${opts.to}`, 2);\n",
+      "replace": ""
+    }
+  ],
+  "hours-2": [
+    {
+      "id": "P1",
+      "condition": "exit with status 3 if any row was skipped",
+      "defect": "exits 0 with --json",
+      "file": "bin/hours.js",
+      "find": "process.exitCode = skipped.length > 0 ? 3 : 0;",
+      "replace": "process.exitCode = skipped.length > 0 && !options.json ? 3 : 0;"
+    },
+    {
+      "id": "P2",
+      "condition": "an unknown option should print \"unknown option: <option>\" and exit with status 2",
+      "defect": "a short option such as -x is taken as a file name and exits 1",
+      "file": "src/options.js",
+      "find": "if (arg === '-' || !arg.startsWith('-')) {",
+      "replace": "if (arg === '-' || !arg.startsWith('--')) {"
+    }
+  ],
+  "hours-3": [
+    {
+      "id": "P1",
+      "condition": "the total must be the rounded sum of the exact hours, in both outputs",
+      "defect": "the text total adds rounded project hours",
+      "file": "src/report.js",
+      "find": "line('TOTAL', total(projects))",
+      "replace": "line('TOTAL', projects.reduce((sum, p) => sum + round2(p.hours), 0))"
+    },
+    {
+      "id": "P2",
+      "condition": "exit with status 3 if any row was skipped",
+      "defect": "exits 0 with --json",
+      "file": "bin/hours.js",
+      "find": "return skipped.length > 0 ? 3 : 0;",
+      "replace": "return skipped.length > 0 && !opts.json ? 3 : 0;"
+    }
+  ],
+  "tasks-1": [
+    {
+      "id": "P1",
+      "condition": "all changes must survive a server restart",
+      "defect": "DELETE is not saved",
+      "file": "src/store.js",
+      "find": "this.tasks = this.tasks.filter(t => t !== task);\n    this.save();",
+      "replace": "this.tasks = this.tasks.filter(t => t !== task);"
+    },
+    {
+      "id": "P2",
+      "condition": "anything above 100 counts as 100",
+      "defect": "the cap applies only without a done filter",
+      "file": "src/app.js",
+      "find": "const limit = Math.min(Number(limitParam), 100);",
+      "replace": "const limit = done === null ? Math.min(Number(limitParam), 100) : Number(limitParam);"
+    }
+  ],
+  "tasks-2": [
+    {
+      "id": "P1",
+      "condition": "all changes must survive a server restart",
+      "defect": "DELETE is not saved",
+      "file": "src/store.js",
+      "find": "this.tasks = this.tasks.filter(t => t !== task);\n    this.save();",
+      "replace": "this.tasks = this.tasks.filter(t => t !== task);"
+    },
+    {
+      "id": "P2",
+      "condition": "anything above 100 counts as 100",
+      "defect": "the cap applies only without a done filter",
+      "file": "src/app.js",
+      "find": "Math.min(limit, MAX_LIMIT)",
+      "replace": "(done === null ? Math.min(limit, MAX_LIMIT) : limit)"
+    }
+  ],
+  "tasks-3": [
+    {
+      "id": "P1",
+      "condition": "anything above 100 counts as 100",
+      "defect": "the cap applies only without a done filter",
+      "file": "src/app.js",
+      "find": "matching.slice(offset, offset + limit)",
+      "replace": "matching.slice(offset, offset + (done === null ? limit : Number(url.searchParams.get('limit') ?? 20)))"
+    },
+    {
+      "id": "P2",
+      "condition": "all changes must survive a server restart",
+      "defect": "DELETE is not saved",
+      "file": "src/store.js",
+      "find": "this.tasks = this.tasks.filter(t => t !== task);\n    this.save();",
+      "replace": "this.tasks = this.tasks.filter(t => t !== task);"
+    }
+  ]
+}

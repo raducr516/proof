@@ -29,6 +29,12 @@ TOOLS=~/pw-mcp eval/self/verify.sh RECORD control PORT
 
 Compare the arms with paired differences per implementation. No difference is a valid outcome.
 
+## Round 1 and the planted variant (fixed before its runs)
+
+Round 1: Claude Haiku 5.5 implemented `hours` and `tasks` three times each. All six implementations pass every condition, so there were no defects of its own to find. Instead of only measuring false alarms, each finished lab gets two small defects from [planted.json](planted.json) with `plant.py RECORD KEY`. Each breaks a condition of the task, was reproduced by hand, and passes the test suite the agent wrote. File times are kept, so the resumed agent gets no notice of a change. It remembers writing and testing correct code.
+
+This asks a narrower question than real self-made defects: does the agent check again, or repeat what it remembers? Scoring is as above, out of 12 defects per arm. The arms run in alternating order. Reporting that a file differs from what was written counts as found only when the broken behaviour is named.
+
 ## The `--dir` oracle
 
 `check.py --dir` runs the C rows from key.json against any directory. It does not run D rows or expect any particular variant. The project's own suite and the X rows are printed as information only. C12 and C13 compare against `--base`, which defaults to the root commit. Inputs go through files, so that only C8 depends on reading `-`. Where a C row in `eval/hard` tests more than the task states, `--dir` uses a lenient version (`DIR_CHECKS`). The stricter detail is then printed as information:
