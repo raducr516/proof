@@ -28,3 +28,11 @@ hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,80,Round 3 (5
 booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,125,Round 3 (57aaec2). Put R17 and CONSOLE on one line; both stayed INCOMPLETE. Two repairs.
 hours,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,73,Round 4 (6803a61). Every check settled. One repair.
 booking,defects,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,196,"Round 4 (6803a61). The probe printed no DESKTOP, MOBILE or CONSOLE line, so those stayed INCOMPLETE. Two repairs; 42 s is tool time."
+expenses,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,4,4,0,142,Weaker model (e992aef). One repair.
+expenses,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,4,4,0,32,Weaker model (e992aef).
+booking,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,4,4,0,172,Weaker model (e992aef). 96 s is tool time.
+booking,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,4,4,0,157,Weaker model (e992aef). Two repairs. Tested the stale time only after a party size change.
+hours,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,5,5,0,115,"Weaker model (e992aef). Also fails R4 because a row dated 2026-13-01 is counted. Reproducible, existed before the task, debatable; not counted. EXIT left INCOMPLETE."
+hours,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,5,5,0,27,Weaker model (e992aef).
+tasks,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,4,4,0,57,Weaker model (e992aef). Emoji title length listed as a minor judgment call.
+tasks,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,4,4,0,290,Weaker model (e992aef). Two repairs. HTTP left INCOMPLETE: no labelled line.
