@@ -62,7 +62,7 @@ function parse(list) {
 
 // Compare without whitespace, quotes or backslashes, so JSON escaping in a
 // tool result does not hide a value. Escaped line breaks count as whitespace.
-const plain = value => String(value ?? '').replace(/\\+[nrt]/g,' ').replace(/[\s"'`\\]/g,'')
+const plain = value => String(value ?? '').replace(/(?:\x1b|\\+u001b|\\+x1b)\[[\d;]*m/gi,'').replace(/\\+[nrt]/g,' ').replace(/[\s"'`\\]/g,'')
 
 // What tools printed before the call that sealed the report, without the
 // engine's own pretty-printed JSON and without the source Playwright MCP

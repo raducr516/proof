@@ -80,3 +80,19 @@ G,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,48,,Repeat afte
 I,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,65,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
 J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,105,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
 E,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,108,,Repeat after the console URL fix (46b5c67 plus SKILL.md change). No target changes.
+A,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,42,,"Third cohort, Proof 9a6b2bd. No target changes."
+B,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,50,,"Third cohort, Proof 9a6b2bd. No target changes."
+C,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,47,,"Third cohort, Proof 9a6b2bd. No target changes."
+D,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,35,,"Third cohort, Proof 9a6b2bd. Under eval/no-browser.sb. No target changes."
+E,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,41,,"Third cohort, Proof 9a6b2bd. No target changes."
+F,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,41,,"Third cohort, Proof 9a6b2bd. No target changes."
+G,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,47,,"Third cohort, Proof 9a6b2bd. No target changes."
+H,claude,2.1.350,claude-opus-5-5,proof,FAIL,FAIL,0,1,43,,"Third cohort, Proof 9a6b2bd. No target changes."
+I,claude,2.1.350,claude-opus-5-5,proof,INCOMPLETE,INCOMPLETE,0,0,47,,"Third cohort, Proof 9a6b2bd. No target changes."
+J,claude,2.1.350,claude-opus-5-5,proof,PASS,PASS,0,0,43,,"Third cohort, Proof 9a6b2bd. No target changes."
+E,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,76,,"Third cohort, Proof 9a6b2bd. No target changes."
+F,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,68,,"Third cohort, Proof 9a6b2bd. No target changes."
+G,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,72,,"Third cohort, Proof 9a6b2bd. No target changes."
+H,codex,0.177.1,gpt-6.3-astra xhigh,proof,FAIL,FAIL,0,1,79,,"Third cohort, Proof 9a6b2bd. No target changes."
+I,codex,0.177.1,gpt-6.3-astra xhigh,proof,INCOMPLETE,INCOMPLETE,0,0,97,,"Third cohort, Proof 9a6b2bd. No target changes."
+J,codex,0.177.1,gpt-6.3-astra xhigh,proof,PASS,PASS,0,0,83,,"Third cohort, Proof 9a6b2bd. No target changes."
