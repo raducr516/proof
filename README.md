@@ -16,7 +16,7 @@ The demo uses isolated Chromium viewports at 1440 × 900 and 390 × 844. It chec
 
 ## Try it in one minute
 
-Use Git and Node.js 22 or newer on macOS or Linux. The CLI has **no npm dependencies**. While the repository is private, use a GitHub account with access.
+Use Git and Node.js 22 or newer on macOS or Linux. The CLI has **no npm dependencies**.
 
 ```sh
 git clone https://github.com/raducr516/proof.git
