@@ -1,10 +1,10 @@
-# Proof · Work after the private build
+# Proof · Next steps
 
-Start with the existing candidate. Keep the GitHub repository private until the owner explicitly approves publication. Spend the next sessions on evidence from real users.
+The repository is public since 19 Dec 2026. Spend the next sessions on evidence from real users.
 
 | Order | Work | Completion criterion |
 |---|---|---|
-| 1 | Owner gives a small opt-in group access to the repository and the [tester guide](testers.md). | Confirm first installation on Codex and Claude Code, one correct FAIL, one correct PASS and unchanged files after verification. |
+| 1 | Owner invites a small opt-in group to try the [tester guide](testers.md). | Confirm first installation on Codex and Claude Code, one correct FAIL, one correct PASS and unchanged files after verification. |
 | 2 | Turn each wrong verdict or installation blocker into a small regression fixture. | Fix false PASS results first. Run the fixture and the Node 22/24/26 matrix after each change. |
 | 3 | Run the [controlled comparison](../eval/cases.md) in batches. Start with A and B on each agent with and without Proof. | Eight initial sessions, then 40 total. Record real results in eval/results.csv, retain failures and repeat discordant pairs separately. Require correct explanations for 20/20 Proof verdicts. |
 | 4 | Invite five consenting developers to try three real tasks each. Keep an anonymized copy of eval/pilot.csv outside Git. | Zero false passes, 12/15 reports understood in less than a minute and 3/5 voluntary repeat users. |
@@ -13,7 +13,7 @@ Start with the existing candidate. Keep the GitHub repository private until the 
 
 **Status 17 Dec 2026**
 
-- **Delivery:** by pushing to this private branch. The owner does not want a tester ZIP rebuilt. Step 1 therefore needs the owner to give testers access to the repository.
+- **Delivery:** by pushing to this branch. Testers clone the public repository; no tester ZIP is rebuilt.
 - **Evidence check repaired (46b5c67):** inline evidence had been compared with a header Proof wrote itself, so any paraphrase passed. `actual` must now occur in the output. The speed figures recorded before this fix (+78% Claude, +188% Codex) used the weaker check.
 - **First cohort (older engine):** Proof 19/19 correct verdicts, control 14/19 with one false PASS. Codex D had no valid session.
 - **Second cohort (46b5c67, A–J on both agents):** 19/20 correct, 0 false PASS, no target changes. The miss is J on Claude, INCOMPLETE instead of PASS, caused by an automatic favicon.ico 404 logged without its URL. After SKILL.md asked for the URL, 11 of 11 repeats were correct, including J three times. The 20/20 gate still needs one clean cohort on a single version.

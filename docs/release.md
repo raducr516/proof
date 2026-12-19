@@ -1,6 +1,6 @@
 # Proof v0.2.0 release checklist
 
-This is a private release candidate. Keep the GitHub release in draft until the owner authorizes publication.
+This is a release candidate. Keep the GitHub release in draft until the owner authorizes publication.
 
 ## Reproduce the build
 

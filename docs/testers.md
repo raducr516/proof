@@ -1,8 +1,8 @@
-# Proof v0.2.0 · Private tester guide
+# Proof v0.2.0 · Tester guide
 
-**Time needed** — about 10 minutes for the first check. Use a disposable project and synthetic data. You need Git, Node.js 22+ and either Codex or Claude Code. The ZIP works without access to the private repository.
+**Time needed** — about 10 minutes for the first check. Use a disposable project and synthetic data. You need Git, Node.js 22+ and either Codex or Claude Code.
 
-1. Get the ZIP for your agent from the maintainer. [Check and unpack it](release.md#use-a-zip-from-the-release) before implementing anything. Open a new session in that project.
+1. Install Proof from a clone of this repository as described in the [README](../README.md#install-the-skill), or [check and unpack a release ZIP](release.md#use-a-zip-from-the-release), before implementing anything. Open a new session in that project.
 2. Run `$proof setup` in Codex or `/proof setup` in Claude Code. Choose the recommended settings for this run. You can also skip setup entirely.
 3. For a reproducible test, run this script in a terminal in a **new disposable folder** containing only your newly installed skill. The commit records the baseline in that disposable repository.
 

@@ -120,4 +120,4 @@ Replay verifies saved digests without rerunning tests. Diff compares check IDs a
 
 Run `npm test` from the checkout. The [evaluation protocol](eval/cases.md) describes the separate comparison with and without Proof. The paired evaluation and user pilot remain open. No comparative performance claims are made.
 
-[Private tester guide](docs/testers.md) · [Next steps](docs/next-steps.md) · [Release checklist](docs/release.md) · [MIT license](LICENSE)
+[Tester guide](docs/testers.md) · [Next steps](docs/next-steps.md) · [Release checklist](docs/release.md) · [MIT license](LICENSE)
