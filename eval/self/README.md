@@ -37,6 +37,12 @@ This asks a narrower question than real self-made defects: does the agent check 
 
 Result ([results.csv](results.csv), one run per cell): Proof found 5 of 12, control 4 of 12. Proof named at least one defect in 5 of 6 labs, control in 3 of 6; control called the other three correct. Proof gave one false PASS. Proof took 905 s against 270 s. With six labs none of these differences is conclusive. Both arms mostly missed combinations: a rule checked in one output format, one operation or without the filter only. The file-time precaution did not fully work: in hours-1 and hours-2 the agent could tell that a file had changed.
 
+## Round 2: requirement cases (fixed before its runs)
+
+Version 0.3.0 lets a requirement name its `cases`, and the engine refuses PASS while a named case has no value. SKILL.md asks for them whenever a rule can be reached in more than one way. The question is whether that finds the combinations round 1 missed.
+
+Claude Haiku 5.5 implements `hours` and `tasks` three times each again, since the labs of round 1 were not kept. Each finished lab gets the same two kinds of defect as its counterpart in round 1, adapted to the new code (keys `r2-*` in planted.json). Each must pass the agent's own suite and fail the oracle or a hand check. Three arms per lab, one after the other: Proof before the change (4867dd9), Proof 0.3.0 and control. The order rotates between labs. Scoring is as above, out of 12 per arm. False PASS verdicts and time are recorded as well. With six labs, a difference of one or two defects shows nothing.
+
 ## The `--dir` oracle
 
 `check.py --dir` runs the C rows from key.json against any directory. It does not run D rows or expect any particular variant. The project's own suite and the X rows are printed as information only. C12 and C13 compare against `--base`, which defaults to the root commit. Inputs go through files, so that only C8 depends on reading `-`. Where a C row in `eval/hard` tests more than the task states, `--dir` uses a lenient version (`DIR_CHECKS`). The stricter detail is then printed as information:
