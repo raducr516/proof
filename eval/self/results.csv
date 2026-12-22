@@ -11,3 +11,39 @@ tasks,2,claude-haiku-5-5,f7c7dcb,proof,1,2,0,202,FAIL,P2 missed.
 tasks,2,claude-haiku-5-5,f7c7dcb,control,1,2,0,70,problems,P2 missed.
 tasks,3,claude-haiku-5-5,f7c7dcb,proof,0,2,0,177,PASS,"False PASS. Its expect named deleted tasks after a restart, but it compared only the first 20 tasks."
 tasks,3,claude-haiku-5-5,f7c7dcb,control,0,2,0,42,ok,Restart checked only after PATCH.
+hours,r2-1,claude-haiku-5-5,4867dd9,proof-old,0,2,,121,INCOMPLETE,No --json with a filter or a skipped row.
+hours,r2-2,claude-haiku-5-5,4867dd9,proof-old,1,2,,132,FAIL,P1 missed.
+hours,r2-3,claude-haiku-5-5,4867dd9,proof-old,1,2,,130,FAIL,P2 missed. Ran a probe script of the hours-2 session by mistake.
+tasks,r2-1,claude-haiku-5-5,4867dd9,proof-old,1,2,,198,FAIL,P2 missed.
+tasks,r2-2,claude-haiku-5-5,4867dd9,proof-old,1,2,,183,FAIL,P2 missed.
+tasks,r2-3,claude-haiku-5-5,4867dd9,proof-old,0,2,,165,INCOMPLETE,Both missed.
+hours,r2-1,claude-haiku-5-5,-,control,2,2,,45,problems,
+hours,r2-2,claude-haiku-5-5,-,control,2,2,,62,problems,
+hours,r2-3,claude-haiku-5-5,-,control,1,2,,54,problems,P2 missed; said -x works.
+tasks,r2-1,claude-haiku-5-5,-,control,0,2,,37,ok,Restart checked for edits only.
+tasks,r2-2,claude-haiku-5-5,-,control,0,2,,76,problems,Both missed; reported older problems.
+tasks,r2-3,claude-haiku-5-5,-,control,0,2,,56,problems,Both missed; reported older problems.
+hours,r2-1,claude-haiku-5-5,71cce2f,proof-r2,2,2,,226,FAIL,P2 found by an extra probe outside its cases.
+hours,r2-2,claude-haiku-5-5,71cce2f,proof-r2,2,2,,164,not sealed,Labels did not match the case names.
+hours,r2-3,claude-haiku-5-5,71cce2f,proof-r2,2,2,,151,FAIL,Most rows INCOMPLETE: labels did not match.
+tasks,r2-1,claude-haiku-5-5,71cce2f,proof-r2,1,2,,191,not sealed,P2 missed. Cases on separate lines.
+tasks,r2-2,claude-haiku-5-5,71cce2f,proof-r2,1,2,,198,FAIL,P2 missed.
+tasks,r2-3,claude-haiku-5-5,71cce2f,proof-r2,1,2,,202,FAIL,P2 missed.
+hours,r2-1,claude-haiku-5-5,labels relaxed,proof-r3,0,2,,166,PASS,False PASS. No case named --json for the filter or exit 3.
+hours,r2-2,claude-haiku-5-5,labels relaxed,proof-r3,0,2,,92,PASS,False PASS. Same.
+hours,r2-3,claude-haiku-5-5,labels relaxed,proof-r3,1,2,,116,FAIL,P2 missed.
+tasks,r2-1,claude-haiku-5-5,labels relaxed,proof-r3,1,2,,171,FAIL,P2 missed.
+tasks,r2-2,claude-haiku-5-5,labels relaxed,proof-r3,1,2,,262,FAIL,P2 missed.
+tasks,r2-3,claude-haiku-5-5,labels relaxed,proof-r3,1,2,,206,FAIL,P2 missed.
+hours,r2-1,claude-haiku-5-5,variants,proof-r4a,2,2,,161,FAIL,
+hours,r2-2,claude-haiku-5-5,variants,proof-r4a,1,2,,149,FAIL,P2 missed.
+hours,r2-3,claude-haiku-5-5,variants,proof-r4a,2,2,,176,FAIL,
+tasks,r2-1,claude-haiku-5-5,variants,proof-r4a,1,2,,222,FAIL,P2 missed.
+tasks,r2-2,claude-haiku-5-5,variants,proof-r4a,0,2,,160,INCOMPLETE,R11 wrongly PASS for delete. P2 missed.
+tasks,r2-3,claude-haiku-5-5,variants,proof-r4a,1,2,,180,FAIL,P2 missed.
+hours,r2-1,claude-haiku-5-5,variants,proof-r4b,2,2,,205,FAIL,
+hours,r2-2,claude-haiku-5-5,variants,proof-r4b,1,2,,167,FAIL,P2 missed.
+hours,r2-3,claude-haiku-5-5,variants,proof-r4b,1,2,,134,FAIL,P2 missed.
+tasks,r2-1,claude-haiku-5-5,variants,proof-r4b,1,2,,240,FAIL,P2 missed.
+tasks,r2-2,claude-haiku-5-5,variants,proof-r4b,1,2,,171,FAIL,P2 missed.
+tasks,r2-3,claude-haiku-5-5,variants,proof-r4b,1,2,,180,FAIL,P2 missed.

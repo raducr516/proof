@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readdirSync, realpathSync, unlinkSync } from 'no
 import { basename, dirname, join, resolve } from 'node:path'
 import { bytes, create, digest, read, readTextFile } from './files.mjs'
 import { outside, record, scope, stable, survey } from './state.mjs'
-import { checks, text } from './contract.mjs'
+import { checks, probeLines, text } from './contract.mjs'
 import { capture } from './capture.mjs'
 import { LOG, evaluate, squash, textName, verifyArtifacts } from './verdict.mjs'
 import { config } from './config.mjs'
@@ -25,13 +25,13 @@ export function init(dir,noGit) {
   const b = read(dir,'brief.json')
   if (b?.run !== basename(dir)) throw Error('Run name must match directory')
   const settings = config([],Object.fromEntries(['level','pdf','evidence'].filter(k=>k in b).map(k=>[k,b[k]])))
-  const controls = checks({...b,level:settings.level},{run:b.run,rows:[]}).map(c=>c.id)
+  const list = checks({...b,level:settings.level},{run:b.run,rows:[]})
   const {state,entries} = survey(noGit)
   const initial = {run:b.run,version:2,startedAt:new Date().toISOString(),root:process.cwd(),
     brief:hash(dir,'brief.json'),settings,state,scope:scope(b,state)}
   record(dir,entries)
   create(dir,'start.sha256',create(dir,'start.json',initial))
-  return {run:b.run,settings,controls}
+  return {run:b.run,settings,controls:list.map(c=>c.id),lines:probeLines(list)}
 }
 
 function current(dir) {

@@ -106,12 +106,18 @@ function labels(raw, ids, consoleIds) {
 // Finds the excerpt of the shared log a row rests on: the line labelled with
 // its ID, or for a given actual, the first labelled line containing it. An
 // unlabelled row may cite any line not labelled for another check.
-function locate(log, {id, actual}, ids) {
+function locate(log, {id, actual}, ids, cases) {
   const own = log.entries.filter(l => l.ids.includes(id))
   const shared = line => line.problem ? {problem:`${id}: ${line.problem}`}
     : {lines:[line.n,line.n], value:line.value, with:line.ids.filter(other=>other!==id)}
   if (!text(actual)) {
     const distinct = new Set(own.map(l=>l.text)).size
+    // One line per case is as good as one line for all, if they are together.
+    const last = own.at(-1), between = log.entries.filter(l => l.n >= own[0]?.n && l.n <= last.n)
+    if (distinct > 1 && cases && distinct === own.length && between.length === own.length && !own.some(l => l.problem || l.ids.length > 1 || !text(l.value))) {
+      const value = own.map(l=>l.value).join(' | ')
+      return {actual:value, value, lines:[own[0].n,last.n]}
+    }
     if (distinct > 1) return {problem:`${id}: the log has ${distinct} different lines labelled ${id}. Print one line per check, or copy actual verbatim.`}
     const [line] = own
     if (!line) return {problem:`${id}: no log line starts with ${id} and the row has no actual. Print one line per check starting with its ID, or copy actual verbatim from the log.`}
@@ -141,11 +147,22 @@ function locate(log, {id, actual}, ids) {
 }
 
 // Cases of a requirement without a value in its evidence. A line gives them as
-// "R1 text: exit 3 | json: exit 3", or "R1 text, json: exit 3" when they agree.
-function unseen(cases, value) {
-  const parts = value.split('|').map(part => /^([^:]*):\s*\S/.exec(part)?.[1].toLowerCase() ?? '')
-  const bounded = name => new RegExp('(?<![\\p{L}\\p{N}_-])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','u')
-  return cases.filter(name => !parts.some(part => bounded(squash(name).toLowerCase()).test(part)))
+// "R1 text: exit 3 | --json: exit 3", or "R1 text, --json: exit 3" when they
+// agree. "--to, --json" is a case in a variant and needs both names in one
+// label. Agents write json for --json and from-only for "from only", so
+// punctuation and case are ignored unless that would merge two cases. A value
+// printed under another label can be quoted in the row's own cases.
+function unseen(names, value, quoted) {
+  const parts = value.split(/[|;]/).map(part => /^(.*):\s*\S/.exec(part)?.[1] ?? '')
+  const plain = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  const single = [...new Set(names.flatMap(name => name.split(', ')))], words = single.map(plain)
+  const loose = words.every(Boolean) && new Set(words).size === words.length
+  const has = (text, name) => new RegExp('(?<![\\p{L}\\p{N}_-])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','u').test(text)
+  const quotes = names.map(name => squash(quoted?.[name]))
+  return names.filter((name,i) => {
+    if (quotes[i]) return !squash(value).includes(quotes[i]) || quotes.indexOf(quotes[i]) !== quotes.lastIndexOf(quotes[i])
+    return !parts.some(part => name.split(', ').every(x => has(part.toLowerCase(),squash(x).toLowerCase()) || (loose && has(plain(part),plain(x)))))
+  })
 }
 
 // An omitted row keeps the run open. The agent adds it from output already
@@ -178,8 +195,8 @@ function observed(dir, row, check, reused, place) {
   if (place?.problem) problems.push(place.problem)
   else if (!place && (!text(action) || !text(actual) || !hash || reused)) problems.push(rejection(dir,row,reused))
   if (check.cases && status === 'PASS' && !problems.length && !place?.quiet) {
-    const missing = unseen(check.cases,place ? place.value : evidence(dir,file)?.lines?.join(' | ') ?? actual)
-    if (missing.length) problems.push(`${check.id}: no observed value for ${missing.join(', ')}. Print each case with its value, as "${check.id} ${check.cases[0]}: <value> | ...". A case you did not test makes the check INCOMPLETE.`)
+    const missing = unseen(check.cases,place ? place.value : evidence(dir,file)?.lines?.join(' | ') ?? actual,row.cases)
+    if (missing.length) problems.push(`${check.id}: no observed value for ${missing.join(', ')}. Print each case with its value, as "${check.id} ${check.cases[0]}: <value> | ...". If the evidence has the value under another label, list the row with "cases": {"${missing[0]}": "<that part copied verbatim>"}. A case you did not test makes the check INCOMPLETE.`)
   }
   if (problems.length) return repairable(problems.join(' '))
   if (place?.quiet) return {...repairable('Evidence named for repair above'), quiet:true}
@@ -256,7 +273,7 @@ export function evaluate(b, o, dir, controls = []) {
     }
     for (const row of o.rows) {
       if (row.file !== undefined) continue
-      const place = locate(shared,row,ids)
+      const place = locate(shared,row,ids,list.find(c=>c.id===row.id)?.cases)
       const problem = row.status !== 'INCOMPLETE' && (place.problem && !repeated ? place.problem : conflict(row,place))
       if (problem) places.set(row.id,{problem})
       else if (!place.problem) {

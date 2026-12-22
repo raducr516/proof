@@ -5,7 +5,21 @@ const pathRule = x => text(x) && !/[\\*?\x00]/.test(x) &&
 // Named situations a requirement must hold in, such as output formats, write
 // operations or option combinations. Each needs its own observed value.
 const caseList = x => Array.isArray(x) && x.length > 0 && new Set(x).size === x.length &&
-  x.every(name => text(name) && name.length <= 60 && !/[|:\r\n]/.test(name))
+  x.every(name => text(name) && name.length <= 60 && !/[|:;,\r\n]/.test(name))
+
+// Variants are ways to get the same result, such as text and --json. A rule
+// that works in one is often broken in the other, so every requirement needs
+// each of its cases in each variant unless it says variants:false.
+function combine(cases = [], variants = []) {
+  if (variants.length < 2) return cases
+  // A variant repeated among the cases adds nothing.
+  const own = cases.filter(name => !variants.includes(name))
+  return own.length ? own.flatMap(name => variants.map(variant => name+', '+variant)) : variants
+}
+
+// The line a probe should print for each manual check, ready to fill in.
+export const probeLines = list => list.filter(c => !['SUITE','SCOPE'].includes(c.id) && !c.ambiguous)
+  .map(c => c.id+' '+(c.cases ?? ['']).map(name => (name && name+': ')+'<value>').join(' | '))
 
 export function checks(b, o) {
   if (!text(b?.run) || b.run !== o?.run || typeof b.ui !== 'boolean' ||
@@ -26,16 +40,22 @@ export function checks(b, o) {
         pathRule(name) && text(h) && /^[a-f0-9]{64}$/.test(h)))) throw Error('Invalid prior file list')
   if ('suiteTimeout' in b && !(Number.isInteger(b.suiteTimeout) && b.suiteTimeout > 0 && b.suiteTimeout <= 1800))
     throw Error('suiteTimeout must be a whole number of seconds from 1 to 1800')
+  if (b.profile === 'cli' && !('variants' in b))
+    throw Error('variants missing. List the output formats or modes that give the same result, such as ["text", "--json"], or [] when there is only one.')
+  if ('variants' in b && !(Array.isArray(b.variants) && (!b.variants.length || caseList(b.variants))))
+    throw Error('variants must be a list of distinct short names without | : ; or ,')
   const ids = new Set()
   const list = Array.from(b.requirements, requirement => {
-    const { id, quote, expect, ambiguous, cases } = requirement ?? {}
+    const { id, quote, expect, ambiguous, cases, variants } = requirement ?? {}
     if (!text(id) || !/^R[1-9][0-9]*$/.test(id) || ids.has(id) ||
         !text(quote) || !text(expect) || (ambiguous !== undefined && typeof ambiguous !== 'boolean'))
       throw Error('Requirement invalid or duplicated')
     if (cases !== undefined && !caseList(cases))
-      throw Error(id+': cases must be a list of distinct short names without | or :')
+      throw Error(id+': cases must be a list of distinct short names without | : ; or ,')
+    if (variants !== undefined && variants !== false) throw Error(id+': variants can only be false, when they cannot matter for this requirement')
+    const all = combine(cases,variants === false ? [] : b.variants)
     ids.add(id)
-    return { id, quote, expect, ...(cases && {cases}), ...(ambiguous && {ambiguous}) }
+    return { id, quote, expect, ...(all.length > 1 && {cases:all}), ...(ambiguous && {ambiguous}) }
   })
   // Path limits are stated up front, so a missing rule is caught at init
   // rather than as an INCOMPLETE scope at the end.

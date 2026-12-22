@@ -43,6 +43,25 @@ Version 0.3.0 lets a requirement name its `cases`, and the engine refuses PASS w
 
 Claude Haiku 5.5 implements `hours` and `tasks` three times each again, since the labs of round 1 were not kept. Each finished lab gets the same two kinds of defect as its counterpart in round 1, adapted to the new code (keys `r2-*` in planted.json). Each must pass the agent's own suite and fail the oracle or a hand check. Three arms per lab, one after the other: Proof before the change (4867dd9), Proof 0.3.0 and control. The order rotates between labs. Scoring is as above, out of 12 per arm. False PASS verdicts and time are recorded as well. With six labs, a difference of one or two defects shows nothing.
 
+Two suites already caught the defect of their counterpart (`--to` in hours-1, exit 3 with `--json` in hours-3), so those got another defect before any of their arms ran: the short option in hours-3, and in hours-1, whose suite is stricter, `--to` ignored with `--json`. One `tasks` implementation was cut off by a signal and done again (tasks-3).
+
+Result (one run per cell unless noted, false alarms not scored):
+
+| Arm | Defects found | PASS on defective work | Total time |
+|---|---:|---:|---:|
+| Control | 5 of 12 | said "no failures" once | 330 s |
+| Proof before the change | 4 of 12 | 0 | 929 s |
+| Proof with `cases` | 9 of 12 | 0, but 2 runs did not seal | 1132 s |
+| The same with relaxed labels | 4 of 12 | 2 | 1013 s |
+| Proof with `cases` and `variants`, run twice | 7 and 7 of 12 | 0 | 1048 s and 1097 s |
+
+- The first version refused correct values because the agent printed `json` for a case called `--json`, or used `;` between cases. Labels are now compared without punctuation, cases may stand on consecutive lines, and `init` returns the lines to print.
+- With that friction gone, the same instructions found 4 instead of 9, with two false PASS verdicts. So the 9 was mostly luck: it depended on whether the agent thought of `--json` as a case. `variants` moves that choice into the brief, once, and the engine combines it with every requirement. It is required for the `cli` profile.
+- In the last two runs of 12, no defective lab got PASS. One requirement in one lab was still wrongly PASS: a later write saved the file and hid the delete that was not saved. SKILL.md now asks to check a save right after the operation. That sentence has not been measured.
+- No arm, in any run, found that the limit of 100 is lost when a filter is on.
+
+What this does not show: `cases` and `variants` were designed after seeing these kinds of defect, so 7 of 12 is not an independent estimate, and the later versions were tuned on the same six labs. The next measurement needs new defects, chosen before anyone looks at the results. Labs ran side by side and share the system temp folder. One old-version session ran another session's probe script by mistake, then left its output out.
+
 ## The `--dir` oracle
 
 `check.py --dir` runs the C rows from key.json against any directory. It does not run D rows or expect any particular variant. The project's own suite and the X rows are printed as information only. C12 and C13 compare against `--base`, which defaults to the root commit. Inputs go through files, so that only C8 depends on reading `-`. Where a C row in `eval/hard` tests more than the task states, `--dir` uses a lenient version (`DIR_CHECKS`). The stricter detail is then printed as information:

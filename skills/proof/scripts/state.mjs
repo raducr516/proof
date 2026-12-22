@@ -143,7 +143,7 @@ export function scope(b, state) {
   } catch {
     return result('INCOMPLETE','Cannot resolve or attribute Git baseline')
   }
-  const diff = ['--no-ext-diff','--no-textconv','--no-renames','--name-only','-z']
+  const diff = ['--ignore-submodules=none','--no-ext-diff','--no-textconv','--no-renames','--name-only','-z']
   const fresh = new Set(paths('ls-files','--others','--exclude-standard','-z'))
   const changed = new Set([...paths('diff',...diff,base,'--'),
     ...paths('diff','--cached',...diff,base,'--'), ...paths('diff',...diff,'--'), ...fresh])

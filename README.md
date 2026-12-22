@@ -91,7 +91,7 @@ One-off requests override saved preferences. Save settings only for the current 
 | **FAIL** | 1 | At least one failure is demonstrated in a valid run. Other checks may still be blocked. |
 | **INCOMPLETE** | 2 | Evidence is missing, a criterion is unclear, the environment is blocked or the run is invalid. |
 
-The count covers functional requirements only. **SUITE** checks automated tests. A requirement can list **cases**, such as two output formats, and passes only when each one has its own observed value. **SCOPE** checks change boundaries. When the task allows changes anywhere, the brief says so and SCOPE lists the changed files. A web run adds **DESKTOP**, **MOBILE** and **CONSOLE**. Deep web verification adds **NETWORK** and **OVERFLOW**.
+The count covers functional requirements only. **SUITE** checks automated tests. A requirement can list **cases**, such as two output formats, and passes only when each one has its own observed value. **Variants** named once for the whole run, such as text and `--json`, are combined with every requirement. **SCOPE** checks change boundaries. When the task allows changes anywhere, the brief says so and SCOPE lists the changed files. A web run adds **DESKTOP**, **MOBILE** and **CONSOLE**. Deep web verification adds **NETWORK** and **OVERFLOW**.
 
 Every valid completed run includes `report.json`, evidence and a digest manifest in a private folder outside the project. Ask for Markdown, standalone HTML or PDF. PDF export uses local Chrome or Chromium and falls back to HTML when unavailable. Set `PROOF_CHROME` to an absolute, trusted browser executable path for custom installations.
 

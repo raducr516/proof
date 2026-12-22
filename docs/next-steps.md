@@ -8,8 +8,16 @@ The repository is public since 19 Dec 2026. Spend the next sessions on evidence 
 | 2 | Turn each wrong verdict or installation blocker into a small regression fixture. | Fix false PASS results first. Run the fixture and the Node 22/24/26 matrix after each change. |
 | 3 | Run the [controlled comparison](../eval/cases.md) in batches. Start with A and B on each agent with and without Proof. | Eight initial sessions, then 40 total. Record real results in eval/results.csv, retain failures and repeat discordant pairs separately. Require correct explanations for 20/20 Proof verdicts. |
 | 4 | Invite five consenting developers to try three real tasks each. Keep an anonymized copy of eval/pilot.csv outside Git. | Zero false passes, 12/15 reports understood in less than a minute and 3/5 voluntary repeat users. |
-| 5 | Rank unsupported test runners by observed blockers. Add the most requested adapter first. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
+| 5 | Rank unsupported test runners by observed blockers. pytest, unittest, Jest and Vitest are in. Add the most requested one next. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
 | 6 | Review [release gates](release.md), history and author metadata. Choose public history and branch with the owner. | Only with explicit approval, publish a version pinned to a green commit and verify a clean download. |
+
+**Status 22 Dec 2026 (0.3.0)**
+
+- **Fixed:** release ZIPs lacked `tap.cjs`, so `npm test` could not be captured from them. Edits hidden with `assume-unchanged` or `skip-worktree` passed SCOPE. An uncommitted Proof install failed SCOPE. Submodules and nested worktrees stopped `init`. A timed-out suite left processes behind. Suites over 1 MiB and Node coverage tables were not graded. The installer created a folder from a mistyped path.
+- **Added:** pytest, unittest, Jest and Vitest summaries (step 5 below, done without waiting for user reports), `cases`, `variants`, `suiteTimeout`, the names of files that changed during a run, and a macOS CI job.
+- **Self-check, second round ([eval/self](../eval/self/README.md)):** 7 of 12 planted defects in both runs of the final version, control 5 of 12, the previous version 4 of 12. No false PASS in those 12 runs. The features were designed on this same set, so it needs new defects before any claim. Proof took about three times as long as control.
+- **Open:** the EXIT or HTTP line is still forgotten in some runs and costs a PASS on correct work. Combinations of options within one requirement, such as a limit with a filter, are still missed. The harder set and Codex have not been run on 0.3.0. Mocha, Go and Cargo summaries are not read.
+- **Draft release:** the v0.2.0 draft on GitHub holds the old ZIP. Replace it before publishing anything.
 
 **Status 17 Dec 2026**
 
