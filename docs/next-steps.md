@@ -18,6 +18,7 @@ The repository is public since 19 Dec 2026. Spend the next sessions on evidence 
 - **Independent defects ([eval/self](../eval/self/README.md), round 3, Haiku 5.5):** Proof 5 of 16, control 5 of 16, at 3.7 times the time. Proof gave no PASS on defective work and one wrong FAIL on correct work. So there is no evidence that Proof finds more defects. What it adds is a verdict tied to evidence and fewer false statements that all is well.
 - **Tried and not adopted:** asking for each option together with the others (branch `options`): 7 of 16, but two PASS verdicts on defective work.
 - **Next idea, not built:** the misses come from testing one easy example per rule. A rule that refuses input needs several kinds of bad value, and a rule about a list needs its middle. Any change for this needs yet another set of defects to measure it.
+- **Decided with the owner:** v0.3.0 stays a draft until a few real testers have tried it. Proof is presented as a verdict with evidence, not as a way to find more defects.
 - **Still open:** Codex waits for the owner. Steps 1 and 4 need real testers.
 
 **Status 22 Dec 2026, first pass (0.3.0)**

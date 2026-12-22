@@ -6,13 +6,23 @@ Proof is a local verification skill for **Codex and Claude Code**. Ask it to che
 
 [Try the demo](#try-it-in-one-minute) · [Install](#install-the-skill) · [Run Proof](#run-proof) · [Configure](#choose-your-defaults) · [Read the evidence](#understand-the-verdict)
 
-## What it catches
+## What a check looks like
 
 The automated test found a Save button in the HTML. On a phone-sized screen, a panel covered the button. Proof tried a real click and reported **FAIL** even though the test passed.
 
 ![Proof report showing a successful desktop save and a mobile panel covering Save](demo/mobile-check.png)
 
 The demo uses isolated Chromium viewports at 1440 × 900 and 390 × 844. It checks both layouts, captures console errors and reloads the desktop form to verify that the saved address persists.
+
+## What to expect
+
+Proof gives you a verdict you can check. It does not make the agent a better bug finder.
+
+- **Defects found:** in our latest test, on 16 defects planted by a separate author, Claude Haiku 5.5 found 5 with Proof and 5 without it.
+- **Verdicts:** in that test Proof gave no PASS to any of the 8 defective projects. Without Proof, the agent called 4 of them correct. Proof also failed one of 4 correct projects by mistake.
+- **Time:** a check with Proof took between 1.8 and 3.7 times as long as asking the same agent to check its work.
+
+These are small samples with one run each, on Claude only. A PASS means every listed requirement has evidence, not that the code has no defects. The [evaluation notes](eval/self/README.md) have the details.
 
 ## Try it in one minute
 
@@ -118,6 +128,6 @@ Replay verifies saved digests without rerunning tests. Diff compares check IDs a
 
 ## Development
 
-Run `npm test` from the checkout. The [evaluation protocol](eval/cases.md) describes the separate comparison with and without Proof. The paired evaluation and user pilot remain open. No comparative performance claims are made.
+Run `npm test` from the checkout. The [evaluation protocol](eval/cases.md) describes the comparison with and without Proof. The Codex runs on this version and the user pilot remain open.
 
 [Tester guide](docs/testers.md) · [Next steps](docs/next-steps.md) · [Release checklist](docs/release.md) · [MIT license](LICENSE)
