@@ -46,7 +46,7 @@ test('init refuses unusable cases', t => {
 })
 test('init gives the lines to print, and printing them passes', t => {
   const f = fixture(t,{patch:{profile:'cli',variants:[],requirements:[requirement,{id:'R2',quote:'Fast',expect:'?',ambiguous:true},{id:'R3',quote:'Save',expect:'saved'}]}})
-  assert.deepEqual(f.init().lines,['R1 text: <value> | --json: <value>','R3 <value>','EXIT <value>'])
+  assert.deepEqual(f.init().lines,['R1 text: <value, exit N> | --json: <value, exit N>','R3 <value, exit N>'])
 })
 test('a value printed under another label can be quoted, but not twice or from elsewhere', t => {
   const quoted = cases => ({pass:undefined,rows:[{id:'R1',status:'PASS',cases}]})

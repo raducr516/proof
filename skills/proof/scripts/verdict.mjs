@@ -203,6 +203,35 @@ function observed(dir, row, check, reused, place) {
   return {...partial,status,actual}
 }
 
+// The exit and HTTP controls ask for the status of valid and invalid input.
+// Requirement lines usually print both, so a run without a separate row takes
+// them from there. DESKTOP and MOBILE likewise, when every requirement line
+// that names one viewport names both. CONSOLE is never implied.
+const STATUS = {
+  EXIT:[/\b(?:exit(?:s|ed)?(?:[ _-]?(?:code|status))?|status|code)\b\W{0,3}(\d{1,3})\b/gi, n => n === 0, n => n > 0, 'exit '],
+  HTTP:[/(?:^|[:>→|,;(]\s*|\b(?:http|status|code)\W{0,3})([1-5]\d\d)\b(?!\s*items)/gi, n => n >= 200 && n < 300, n => n >= 400 && n < 500, 'HTTP ']
+}
+function implied(id, rows, value) {
+  const required = rows.filter(r => /^R\d+$/.test(r.id))
+  if (STATUS[id]) {
+    const [pattern,valid,refused,label] = STATUS[id]
+    const codes = r => [...value(r).matchAll(pattern)].map(([,n]) => Number(n))
+    const failed = required.filter(r => r.status === 'FAIL' && codes(r).length)
+    if (failed.length) return invalid(`Not judged on its own. See ${failed.map(r=>r.id).join(', ')}, which failed and shows the status.`)
+    const passed = required.filter(r => r.status === 'PASS')
+    const shown = [valid,refused].map(wanted => {
+      for (const r of passed) for (const n of codes(r)) if (wanted(n)) return {id:r.id,n}
+    })
+    if (shown.every(Boolean) && !(id === 'HTTP' && passed.some(r => codes(r).some(n => n >= 500))))
+      return {status:'PASS', action:'Taken from requirement lines', actual:shown.map(s => `${s.id}: ${label}${s.n}`).join(' | ')}
+  }
+  if (['DESKTOP','MOBILE'].includes(id)) {
+    const both = required.filter(r => /\b(?:desktop|mobile)\b/i.test(value(r)))
+    if (both.length && both.every(r => r.status === 'PASS' && /\bdesktop\b/i.test(value(r)) && /\bmobile\b/i.test(value(r))))
+      return {status:'PASS', action:'Taken from requirement lines', actual:'Both viewports shown by '+both.map(r=>r.id).join(', ')}
+  }
+}
+
 export function evaluate(b, o, dir, controls = []) {
   const list = checks(b,o)
   // Primary evidence must be unique. A repeated attachment is decorative
@@ -302,6 +331,15 @@ export function evaluate(b, o, dir, controls = []) {
     }
     return {...check,...result}
   })
+  const value = r => places.get(r.id)?.value ?? r.actual ?? ''
+  const labelled = id => shared?.entries?.some(l => l.ids?.includes(id))
+  for (const [i,row] of rows.entries()) {
+    if (!row.repair || o.rows.some(r => r.id === row.id) || labelled(row.id)) continue
+    const {repair, actual, status, ...check} = row, found = implied(row.id,rows,value)
+    // A requirement still being repaired may yet show it.
+    if (found) rows[i] = {...check,...found}
+    else if (rows.some(r => /^R\d+$/.test(r.id) && r.repair)) row.quiet = row.id in STATUS
+  }
   const status = rows.some(r => r.status === 'FAIL') ? 'FAIL'
     : rows.every(r => r.status === 'PASS') ? 'PASS' : 'INCOMPLETE'
   return { run:b.run, status, rows }

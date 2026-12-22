@@ -57,8 +57,11 @@ function other(stdout, p) {
   const plain = stripVTControlCharacters(stdout), errors = stripVTControlCharacters(p.stderr || '')
   const found = summary(plain,errors)
   if (!found || /^TAP version 13$/m.test(plain))
-    return ['INCOMPLETE','Unrecognized suite summary. Proof reads Node TAP, pytest, unittest, Jest and Vitest.']
+    return ['INCOMPLETE','Unrecognized suite summary. Proof reads Node TAP, pytest, unittest, Jest, Vitest, Mocha, go test -v and cargo test.']
   const {runners,passed,failed,rest} = found
+  // Nothing is known about the tests yet, so another exec may show them.
+  if (!failed && p.status === 0 && Object.keys(rest).some(k => ['package without -v','cached package'].includes(k)))
+    return ['INCOMPLETE','Unrecognized suite summary. Go shows which tests ran only with go test -v -count=1.']
   const actual = [passed+' passed', failed+' failed', ...Object.entries(rest).map(([k,n])=>n+' '+k)].join(', ')+' ('+runners.join(', ')+')'
   if (failed) return ['FAIL',actual]
   if (!passed || Object.keys(rest).length || p.status !== 0) return ['INCOMPLETE','Empty, partial or blocked suite. '+actual]
@@ -186,6 +189,7 @@ function shorten(output, keep) {
 // any options already set, unless a reporter is already chosen. The recorded
 // action names the variable whenever Proof set it. Python is told not to write
 // __pycache__, which would count as a change to a project that does not ignore it.
+// A direct `go test` gets -v and -count=1, since Go prints no totals.
 export async function capture(dir, argv, file = 'suite.log', seconds = 120) {
   checkCommand(argv)
   const [command,...args] = argv
@@ -202,6 +206,9 @@ export async function capture(dir, argv, file = 'suite.log', seconds = 120) {
     env.PROOF_NODE_OPTIONS = env.NODE_OPTIONS ?? ''
     env.NODE_OPTIONS = options+' --require '+JSON.stringify(fileURLToPath(new URL('tap.cjs',import.meta.url)))
   }
+  // Go names its tests only with -v and may answer from its cache.
+  if (name === 'go' && args[0] === 'test' && !args.some(a => /^--?(?:v|json|test\.v)(?:=|$)/.test(a)))
+    args.splice(1,0,'-v',...(args.some(a => /^--?count(?:=|$)/.test(a)) ? [] : ['-count=1']))
   const python = /^(?:python[\d.]*|pytest|py\.test|uv|poetry|pipenv|hatch|tox|nox)$/.test(name) && !env.PYTHONDONTWRITEBYTECODE
   if (python) env.PYTHONDONTWRITEBYTECODE = '1'
   const action = scrub((python ? 'PYTHONDONTWRITEBYTECODE=1 ' : '')+(added ? 'NODE_OPTIONS='+JSON.stringify(options+' --require tap.cjs')+' ' : '')+JSON.stringify([command,...args]))

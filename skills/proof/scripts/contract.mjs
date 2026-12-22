@@ -18,8 +18,12 @@ function combine(cases = [], variants = []) {
 }
 
 // The line a probe should print for each manual check, ready to fill in.
-export const probeLines = list => list.filter(c => !['SUITE','SCOPE'].includes(c.id) && !c.ambiguous)
-  .map(c => c.id+' '+(c.cases ?? ['']).map(name => (name && name+': ')+'<value>').join(' | '))
+// Requirement lines carry the exit or HTTP status, so EXIT and HTTP need none.
+export function probeLines(list) {
+  const status = list.some(c => c.id === 'EXIT') ? ', exit N' : list.some(c => c.id === 'HTTP') ? ', HTTP N' : ''
+  return list.filter(c => !['SUITE','SCOPE','EXIT','HTTP'].includes(c.id) && !c.ambiguous)
+    .map(c => c.id+' '+(c.cases ?? ['']).map(name => (name && name+': ')+'<value'+(/^R\d/.test(c.id) ? status : '')+'>').join(' | '))
+}
 
 export function checks(b, o) {
   if (!text(b?.run) || b.run !== o?.run || typeof b.ui !== 'boolean' ||
