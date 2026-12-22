@@ -1,0 +1,1 @@
+Import the functions from `src/index.js` in a script kept outside the project, e.g. `node --input-type=module -e "import * as grades from '<project>/src/index.js'; ..."`. Tests: `npm test`.

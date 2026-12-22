@@ -8,16 +8,24 @@ The repository is public since 19 Dec 2026. Spend the next sessions on evidence 
 | 2 | Turn each wrong verdict or installation blocker into a small regression fixture. | Fix false PASS results first. Run the fixture and the Node 22/24/26 matrix after each change. |
 | 3 | Run the [controlled comparison](../eval/cases.md) in batches. Start with A and B on each agent with and without Proof. | Eight initial sessions, then 40 total. Record real results in eval/results.csv, retain failures and repeat discordant pairs separately. Require correct explanations for 20/20 Proof verdicts. |
 | 4 | Invite five consenting developers to try three real tasks each. Keep an anonymized copy of eval/pilot.csv outside Git. | Zero false passes, 12/15 reports understood in less than a minute and 3/5 voluntary repeat users. |
-| 5 | Rank unsupported test runners by observed blockers. pytest, unittest, Jest and Vitest are in. Add the most requested one next. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
+| 5 | Rank unsupported test runners by observed blockers. pytest, unittest, Jest, Vitest, Mocha, Go and Cargo are in. Add the most requested one next. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
 | 6 | Review [release gates](release.md), history and author metadata. Choose public history and branch with the owner. | Only with explicit approval, publish a version pinned to a green commit and verify a clean download. |
 
-**Status 22 Dec 2026 (0.3.0)**
+**Status 22 Dec 2026, second pass (0.3.0)**
+
+- **Added:** Mocha, `go test` and `cargo test` summaries. EXIT and HTTP are taken from the requirement lines, so a forgotten line no longer costs a PASS. DESKTOP and MOBILE are too, when every requirement line that names one viewport names both. Questions the request never raises are no longer entered as ambiguous requirements, which had blocked PASS.
+- **Known sets on 6529e69 (Claude Opus 5.5):** A–J 10 of 10 correct. Harder set 17 of 17 defects, and all four correct variants got PASS for the first time. Control also found 17 of 17. Time on the harder set: 838 s against 457 s in the same hour (+83%), just above the 50–80% target.
+- **Independent defects ([eval/self](../eval/self/README.md), round 3, Haiku 5.5):** Proof 5 of 16, control 5 of 16, at 3.7 times the time. Proof gave no PASS on defective work and one wrong FAIL on correct work. So there is no evidence that Proof finds more defects. What it adds is a verdict tied to evidence and fewer false statements that all is well.
+- **Tried and not adopted:** asking for each option together with the others (branch `options`): 7 of 16, but two PASS verdicts on defective work.
+- **Next idea, not built:** the misses come from testing one easy example per rule. A rule that refuses input needs several kinds of bad value, and a rule about a list needs its middle. Any change for this needs yet another set of defects to measure it.
+- **Still open:** Codex waits for the owner. Steps 1 and 4 need real testers.
+
+**Status 22 Dec 2026, first pass (0.3.0)**
 
 - **Fixed:** release ZIPs lacked `tap.cjs`, so `npm test` could not be captured from them. Edits hidden with `assume-unchanged` or `skip-worktree` passed SCOPE. An uncommitted Proof install failed SCOPE. Submodules and nested worktrees stopped `init`. A timed-out suite left processes behind. Suites over 1 MiB and Node coverage tables were not graded. The installer created a folder from a mistyped path.
 - **Added:** pytest, unittest, Jest and Vitest summaries (step 5 below, done without waiting for user reports), `cases`, `variants`, `suiteTimeout`, the names of files that changed during a run, and a macOS CI job.
 - **Self-check, second round ([eval/self](../eval/self/README.md)):** 7 of 12 planted defects in both runs of the final version, control 5 of 12, the previous version 4 of 12. No false PASS in those 12 runs. The features were designed on this same set, so it needs new defects before any claim. Proof took about three times as long as control.
-- **Open:** the EXIT or HTTP line is still forgotten in some runs and costs a PASS on correct work. Combinations of options within one requirement, such as a limit with a filter, are still missed. The harder set and Codex have not been run on 0.3.0. Mocha, Go and Cargo summaries are not read.
-- **Draft release:** the v0.2.0 draft on GitHub holds the old ZIP. Replace it before publishing anything.
+- **Open then, see the second pass above:** EXIT and HTTP lines, option combinations, the harder set on 0.3.0, Mocha, Go and Cargo.
 
 **Status 17 Dec 2026**
 

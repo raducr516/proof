@@ -1,0 +1,9 @@
+{
+  "nextId": 5,
+  "tools": [
+    { "id": 1, "name": "Cordless drill", "loan": { "member": "Ioana" } },
+    { "id": 2, "name": "Ladder", "loan": null },
+    { "id": 3, "name": "Tile cutter", "loan": null },
+    { "id": 4, "name": "Hedge trimmer", "loan": { "member": "Marc" } }
+  ]
+}

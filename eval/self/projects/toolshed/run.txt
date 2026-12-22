@@ -1,0 +1,1 @@
+Start it with `PORT={port} DATA_FILE=<a new file outside the project> node server.js`; to begin with existing data, copy `data/example.json` to that file first. Tests: `npm test`.

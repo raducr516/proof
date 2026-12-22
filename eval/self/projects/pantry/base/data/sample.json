@@ -1,0 +1,9 @@
+{
+  "items": [
+    { "id": 1, "name": "Flour", "qty": 2, "unit": "kg", "expires": "2027-03-01" },
+    { "id": 2, "name": "Flour", "qty": 1.5, "unit": "kg", "expires": "2027-01-15" },
+    { "id": 3, "name": "Rice", "qty": 5, "unit": "kg", "expires": null },
+    { "id": 4, "name": "Milk", "qty": 3, "unit": "l", "expires": "2026-12-30" },
+    { "id": 5, "name": "Eggs", "qty": 12, "unit": "pcs", "expires": "2027-01-04" }
+  ]
+}

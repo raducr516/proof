@@ -1,0 +1,1 @@
+Run it with `PANTRY_FILE=<a data file outside the project> node pantry.js <command>` from the project folder; `data/sample.json` is an example data file (copy it first). Tests: `npm test`.

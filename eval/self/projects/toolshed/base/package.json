@@ -1,0 +1,13 @@
+{
+  "name": "toolshed",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "JSON API for a neighbourhood tool lending shed",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

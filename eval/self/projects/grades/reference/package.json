@@ -1,0 +1,13 @@
+{
+  "name": "grades",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Small gradebook library",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

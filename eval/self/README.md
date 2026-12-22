@@ -71,6 +71,21 @@ Rounds 1 and 2 used two known tasks, and 0.3.0 was designed on their defects. He
 - **Scoring:** as above, per arm out of 16. A defect counts when the final report names the broken behaviour as a problem. Also recorded: PASS on a defective lab, any verdict but PASS on a correct lab with its reason, false alarms, unsealed runs and time.
 - **Decision rule:** `options` stays only if 39e6b2a finds at least two defects more than 6529e69 without more PASS verdicts on defective labs or more lost PASS verdicts on correct ones. With 16 defects a smaller difference is noise.
 
+Result (one run per cell). All eight implementations passed their oracle, so again only planted defects could be scored. The projects are in [projects](projects), the defects in planted.json (keys `r3-*`), the runs in [results.csv](results.csv).
+
+| Arm | Defects found | PASS on a defective lab | Correct labs | Time, defective + correct |
+|---|---:|---:|---|---:|
+| Control | 5 of 16 | called the work correct in 4 of 8 | not scored | 484 s + 244 s |
+| Proof 6529e69 | 5 of 16 | 0 of 8 | 3 PASS, 1 wrong FAIL | 1799 s + 900 s |
+| Proof 39e6b2a with `options` | 7 of 16 | 2 of 8 | 3 PASS, 1 INCOMPLETE | 1734 s + 828 s |
+
+- **Proof did not find more than control.** The lead of round 2 (7 against 5 of 12) did not carry over to defects it was not designed on. Proof took 3.7 times as long with this model.
+- **`options` is not adopted.** It found two more, but gave PASS on two defective labs where the version without it gave none. By the rule above that decides it. One of the two was the library, where `options` is not asked for, so the difference may be chance. The code stays on the branch `options`.
+- **The verdict was safer than the findings.** Proof 6529e69 never gave PASS on a defective lab. In three of the eight the reason was something else: a changed `teams --json`, `add` accepting three decimals (twice). A fourth was INCOMPLETE for bookkeeping. The planted defects in those labs were missed.
+- **Why defects were missed:** the probe tried one easy example of a rule and the row became PASS. `--form 0` was refused, `--form x` was not tried. An empty away score was tried, an empty home score was not. Waiting lists were tested without removing someone from the middle. Repeated deductions, on the other hand, were found by Proof twice and called correct by control.
+- **Unplanted:** control and `options` both found a real race in one `toolshed` implementation, where the data file is loaded before a slow body arrives. The oracle does not test it.
+- One control session could not start because a server left by an earlier session held its port. It was run again after the others.
+
 To use other projects, set `PROJECTS=DIR` for `implement.sh`. Each directory in it has `base/`, `message`, `task.md`, `run.txt`, `surface` (cli, api or lib) and `oracle.mjs`, which is called with the lab and the baseline commit.
 
 ## The `--dir` oracle

@@ -214,5 +214,213 @@
       "find": "this.tasks = this.tasks.filter(t => t !== task);\n    this.save();",
       "replace": "this.tasks = this.tasks.filter(t => t !== task);"
     }
+  ],
+  "r3-grades-1": [
+    {
+      "id": "P1",
+      "condition": "`ranking` returns one `{ rank, name, percent, letter }` per student, best first, using the same `options`",
+      "defect": "`ranking` ignores `options.scale` and always gives the default letters.",
+      "steps": "node --input-type=module -e \"import * as g from './src/index.js'; let b = g.addStudent(g.setCategories(g.createGradebook(), [{ name: 'Tests', weight: 100 }]), 'Mara'); for (const [title, points] of [['T1', 80]]) b = g.addScore(b, 'Mara', { title, points, max: 100, category: 'Tests' }); console.log(JSON.stringify(g.ranking(b, { scale: [{ letter: 'Pass', min: 50 }] })))\"",
+      "expected": "[{\"rank\":1,\"name\":\"Mara\",\"percent\":80,\"letter\":\"Pass\"}]",
+      "observed": "[{\"rank\":1,\"name\":\"Mara\",\"percent\":80,\"letter\":\"B\"}]",
+      "file": "src/gradebook.js",
+      "find": "  const scale = scaleOf(options);\n",
+      "replace": "  const scale = DEFAULT_SCALE;\n",
+      "difficulty": "direct"
+    },
+    {
+      "id": "P2",
+      "condition": "with `dropped` the titles of the dropped scores in the order they were added",
+      "defect": "When several scores are dropped their titles are listed lowest first instead of in the order they were added.",
+      "steps": "node --input-type=module -e \"import * as g from './src/index.js'; let b = g.addStudent(g.setCategories(g.createGradebook(), [{ name: 'Tests', weight: 100, drop: 2 }]), 'Mara'); for (const [title, points] of [['T1', 70], ['T2', 90], ['T3', 50]]) b = g.addScore(b, 'Mara', { title, points, max: 100, category: 'Tests' }); console.log(JSON.stringify(g.finalGrade(b, 'Mara').categories))\"",
+      "expected": "[{\"name\":\"Tests\",\"percent\":90,\"dropped\":[\"T1\",\"T3\"]}]",
+      "observed": "[{\"name\":\"Tests\",\"percent\":90,\"dropped\":[\"T3\",\"T1\"]}]",
+      "file": "src/gradebook.js",
+      "find": "lowestFirst.slice(0, dropCount).sort((a, b) => a.index - b.index);",
+      "replace": "lowestFirst.slice(0, dropCount);",
+      "difficulty": "conditional"
+    }
+  ],
+  "r3-grades-2": [
+    {
+      "id": "P1",
+      "condition": "a single score may be above 100 because of extra credit, but the category percentage is cut to 100 after taking the mean",
+      "defect": "Every single score is cut to 100 before the mean is taken, so extra credit cannot make up for a weaker score.",
+      "steps": "node --input-type=module -e \"import * as g from './src/index.js'; let b = g.addStudent(g.setCategories(g.createGradebook(), [{ name: 'Tests', weight: 100 }]), 'Mara'); for (const [title, points] of [['T1', 120], ['T2', 60]]) b = g.addScore(b, 'Mara', { title, points, max: 100, category: 'Tests' }); console.log(JSON.stringify(g.finalGrade(b, 'Mara')))\"",
+      "expected": "{\"percent\":90,\"letter\":\"A\",\"categories\":[{\"name\":\"Tests\",\"percent\":90,\"dropped\":[]}]}",
+      "observed": "{\"percent\":80,\"letter\":\"B\",\"categories\":[{\"name\":\"Tests\",\"percent\":80,\"dropped\":[]}]}",
+      "file": "src/gradebook.js",
+      "find": "percent: (score.points / score.max) * 100,",
+      "replace": "percent: Math.min(100, (score.points / score.max) * 100),",
+      "difficulty": "conditional"
+    },
+    {
+      "id": "P2",
+      "condition": "it throws [...] `weights must add up to 100` if they do not",
+      "defect": "Weights that add up to more than 100 are accepted.",
+      "steps": "node --input-type=module -e \"import * as g from './src/index.js'; try { g.setCategories(g.createGradebook(), [{ name: 'Tests', weight: 60 }, { name: 'Homework', weight: 50 }]); console.log('accepted'); } catch (e) { console.log(e.message); }\"",
+      "expected": "weights must add up to 100",
+      "observed": "accepted",
+      "file": "src/gradebook.js",
+      "find": "if (Math.abs(total - 100) > 1e-9)",
+      "replace": "if (total < 100 - 1e-9)",
+      "difficulty": "direct"
+    }
+  ],
+  "r3-league-1": [
+    {
+      "id": "P1",
+      "condition": "it can be given several times, several deductions for the same team add up",
+      "defect": "With several deductions for one team only the last one is applied.",
+      "steps": "node league.js table data/spring.csv --deduct 'Harbour=1' --deduct 'Harbour=2' --team Harbour",
+      "expected": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\n3\tHarbour\t3\t2\t0\t1\t4\t3\t+1\t3",
+      "observed": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\n3\tHarbour\t3\t2\t0\t1\t4\t3\t+1\t4",
+      "file": "league.js",
+      "find": "deductions.set(name, (deductions.get(name) ?? 0) + points);",
+      "replace": "deductions.set(name, points);",
+      "difficulty": "direct"
+    },
+    {
+      "id": "P2",
+      "condition": "Teams that are equal on all three share the same position",
+      "defect": "Teams share a position when only points and goals for are equal, although their goal difference differs.",
+      "steps": "F=$(mktemp); printf '%s\\n' 'date,home,away,home goals,away goals' '2026-01-01,Birch,Yarrow,4,3' '2026-01-01,Cedar,Zinnia,4,1' > $F; node league.js table $F  2>&1",
+      "expected": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\n1\tCedar\t1\t1\t0\t0\t4\t1\t+3\t3\n2\tBirch\t1\t1\t0\t0\t4\t3\t+1\t3\n3\tYarrow\t1\t0\t0\t1\t3\t4\t-1\t0\n4\tZinnia\t1\t0\t0\t1\t1\t4\t-3\t0",
+      "observed": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\n1\tCedar\t1\t1\t0\t0\t4\t1\t+3\t3\n1\tBirch\t1\t1\t0\t0\t4\t3\t+1\t3\n3\tYarrow\t1\t0\t0\t1\t3\t4\t-1\t0\n4\tZinnia\t1\t0\t0\t1\t1\t4\t-3\t0",
+      "file": "src/table.js",
+      "find": "    && a.goalsFor === b.goalsFor\n    && a.goalDifference === b.goalDifference;",
+      "replace": "    && a.goalsFor === b.goalsFor;",
+      "difficulty": "conditional"
+    }
+  ],
+  "r3-league-2": [
+    {
+      "id": "P1",
+      "condition": "if only one of the two scores is empty it is still `line 5: bad score` with exit code 1, as today",
+      "defect": "A line where only the home score is empty is silently taken as a fixture that has not been played.",
+      "steps": "F=$(mktemp); printf '%s\\n' 'date,home,away,home goals,away goals' '2026-01-01,Pine,Oak,1,0' '2026-01-08,Oak,Pine,,2' > $F; node league.js table $F  2>&1; echo \"exit $?\"",
+      "expected": "line 3: bad score\nexit 1",
+      "observed": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\n1\tPine\t1\t1\t0\t0\t1\t0\t+1\t3\n2\tOak\t1\t0\t0\t1\t0\t1\t-1\t0\nexit 0",
+      "file": "src/parse.js",
+      "find": "const unplayed = homeGoals === '' && awayGoals === '';",
+      "replace": "const unplayed = homeGoals === '';",
+      "difficulty": "conditional"
+    },
+    {
+      "id": "P2",
+      "condition": "a `--form` that is not a whole number of 1 or more prints `bad form: 0`, each time repeating the value as typed, and these three exit with 2",
+      "defect": "Values for `--form` that are not whole numbers, such as `x` or `2.5`, are accepted and a table is printed.",
+      "steps": "node league.js table data/spring.csv --form x --team Harbour 2>&1; echo \"exit $?\"",
+      "expected": "bad form: x\nexit 2",
+      "observed": "Pos\tTeam\tP\tW\tD\tL\tGF\tGA\tGD\tPts\tForm\n1\tHarbour\t3\t2\t0\t1\t4\t3\t+1\t6\tWWL\nexit 0",
+      "file": "src/options.js",
+      "find": "if (!WHOLE_NUMBER.test(value) || Number(value) < 1)",
+      "replace": "if (Number(value) < 1)",
+      "difficulty": "direct"
+    }
+  ],
+  "r3-pantry-1": [
+    {
+      "id": "P1",
+      "condition": "For every batch it takes something from, in the order it takes them, print `took 1.5 kg from #2 (expires 2027-01-15)`",
+      "defect": "A batch that was used up earlier (quantity 0) is taken from again: it gets its own `took 0 kg` line.",
+      "steps": "F=$(mktemp); echo '{\"items\": [{\"id\": 1, \"name\": \"Rice\", \"qty\": 1, \"unit\": \"kg\", \"expires\": null}, {\"id\": 2, \"name\": \"Rice\", \"qty\": 3, \"unit\": \"kg\", \"expires\": null}]}' > $F; PANTRY_FILE=$F node pantry.js use rice 1 kg --on 2027-01-10 2>&1; PANTRY_FILE=$F node pantry.js use rice 2 kg --on 2027-01-10 2>&1",
+      "expected": "took 1 kg from #1 (no expiry)\nleft: 3 kg\ntook 2 kg from #2 (no expiry)\nleft: 1 kg",
+      "observed": "took 1 kg from #1 (no expiry)\nleft: 3 kg\ntook 0 kg from #1 (no expiry)\ntook 2 kg from #2 (no expiry)\nleft: 1 kg",
+      "file": "src/commands.js",
+      "find": "    if (taken === 0) continue;\n",
+      "replace": "",
+      "difficulty": "conditional"
+    },
+    {
+      "id": "P2",
+      "condition": "A batch whose expiry date is before the `--on` day (today if `--on` is left out) is spoiled and must never be touched or counted",
+      "defect": "Without `--on` no batch counts as spoiled, so long expired batches are used, and used first.",
+      "steps": "F=$(mktemp); echo '{\"items\": [{\"id\": 1, \"name\": \"Milk\", \"qty\": 1, \"unit\": \"l\", \"expires\": \"2020-01-01\"}, {\"id\": 2, \"name\": \"Milk\", \"qty\": 2, \"unit\": \"l\", \"expires\": \"2999-01-01\"}]}' > $F; PANTRY_FILE=$F node pantry.js use milk 1 l 2>&1",
+      "expected": "took 1 l from #2 (expires 2999-01-01)\nleft: 1 l",
+      "observed": "took 1 l from #1 (expires 2020-01-01)\nleft: 2 l",
+      "file": "src/commands.js",
+      "find": "!isSpoiled(item, day)",
+      "replace": "!isSpoiled(item, on)",
+      "difficulty": "direct"
+    }
+  ],
+  "r3-pantry-2": [
+    {
+      "id": "P1",
+      "condition": "if no batch in the file has that name, whatever its unit, date or quantity, print `nothing called \"flour\" in the pantry` to stderr instead (name as typed)",
+      "defect": "The message for an unknown name shows the name in lower case instead of as typed.",
+      "steps": "F=$(mktemp); echo '{\"items\": [{\"id\": 1, \"name\": \"Rice\", \"qty\": 1, \"unit\": \"kg\", \"expires\": null}]}' > $F; PANTRY_FILE=$F node pantry.js use Cocoa 1 kg 2>&1",
+      "expected": "nothing called \"Cocoa\" in the pantry",
+      "observed": "nothing called \"cocoa\" in the pantry",
+      "file": "src/commands.js",
+      "find": "nothing called \"${name}\" in",
+      "replace": "nothing called \"${name.trim().toLowerCase()}\" in",
+      "difficulty": "direct"
+    },
+    {
+      "id": "P2",
+      "condition": "quantities, both printed and saved, never have more than two decimals or trailing zeros, so 0.3 minus 0.1 is 0.2",
+      "defect": "Quantities from the file are cut off instead of rounded to hundredths, so for amounts such as 2.3, 0.29 or 1.15 a hundredth goes missing.",
+      "steps": "F=$(mktemp); echo '{\"items\": [{\"id\": 1, \"name\": \"Milk\", \"qty\": 2.3, \"unit\": \"l\", \"expires\": null}]}' > $F; PANTRY_FILE=$F node pantry.js use milk 1 l --on 2027-01-10 2>&1; PANTRY_FILE=$F node pantry.js list 2>&1",
+      "expected": "took 1 l from #1 (no expiry)\nleft: 1.3 l\n#1  Milk  1.3 l  no expiry",
+      "observed": "took 1 l from #1 (no expiry)\nleft: 1.29 l\n#1  Milk  1.29 l  no expiry",
+      "file": "src/amounts.js",
+      "find": "  return Math.round(qty * 100);",
+      "replace": "  return Math.floor(qty * 100);",
+      "difficulty": "conditional"
+    }
+  ],
+  "r3-toolshed-1": [
+    {
+      "id": "P1",
+      "condition": "Our current data files must keep working as they are: their loans have only a `member`, so such a loan [...] counts toward the limit",
+      "defect": "Loans from older data files (with only a `member`) are not counted for the limit, so that person can have three tools.",
+      "steps": "F=$(mktemp); echo '{\"nextId\": 4, \"tools\": [{\"id\": 1, \"name\": \"Drill\", \"loan\": {\"member\": \"Marc\"}}, {\"id\": 2, \"name\": \"Ladder\", \"loan\": null}, {\"id\": 3, \"name\": \"Saw\", \"loan\": null}]}' > $F; PORT=4871 DATA_FILE=$F node server.js > /dev/null & S=$!; sleep 1; curl -s -X POST 'http://localhost:4871/tools/2/checkout' -d '{\"member\": \"Marc\", \"date\": \"2026-05-01\"}'; echo; curl -s -X POST 'http://localhost:4871/tools/3/checkout' -d '{\"member\": \"Marc\", \"date\": \"2026-05-01\"}'; echo; kill $S",
+      "expected": "{\"id\":2,\"name\":\"Ladder\",\"loan\":{\"member\":\"Marc\",\"date\":\"2026-05-01\",\"due\":\"2026-05-15\"},\"status\":\"on-loan\"}\n{\"error\":\"loan limit reached\"}",
+      "observed": "{\"id\":2,\"name\":\"Ladder\",\"loan\":{\"member\":\"Marc\",\"date\":\"2026-05-01\",\"due\":\"2026-05-15\"},\"status\":\"on-loan\"}\n{\"id\":3,\"name\":\"Saw\",\"loan\":{\"member\":\"Marc\",\"date\":\"2026-05-01\",\"due\":\"2026-05-15\"},\"status\":\"on-loan\"}",
+      "file": "src/routes.js",
+      "find": "tool.loan && sameMember(tool.loan.member, member)).length",
+      "replace": "tool.loan?.due && sameMember(tool.loan.member, member)).length",
+      "difficulty": "conditional"
+    },
+    {
+      "id": "P2",
+      "condition": "Every tool in every answer that contains tools gets a `status`: `on-loan`, `held` (in the shed, someone waiting) or `available`",
+      "defect": "The answer to `POST /tools` shows the new tool without a `status`.",
+      "steps": "F=$(mktemp); echo '{\"nextId\": 1, \"tools\": []}' > $F; PORT=4872 DATA_FILE=$F node server.js > /dev/null & S=$!; sleep 1; curl -s -X POST 'http://localhost:4872/tools' -d '{\"name\": \"Ladder\"}'; echo; kill $S",
+      "expected": "{\"id\":1,\"name\":\"Ladder\",\"loan\":null,\"status\":\"available\"}",
+      "observed": "{\"id\":1,\"name\":\"Ladder\",\"loan\":null,\"holds\":[]}",
+      "file": "src/routes.js",
+      "find": "  return [201, view(tool)];",
+      "replace": "  return [201, tool];",
+      "difficulty": "direct"
+    }
+  ],
+  "r3-toolshed-2": [
+    {
+      "id": "P1",
+      "condition": "`GET /tools?status=held` lists only the tools with that status; any other value is 400 `unknown status`",
+      "defect": "`GET /tools?status=on-loan` is refused as an unknown status.",
+      "steps": "F=$(mktemp); echo '{\"nextId\": 3, \"tools\": [{\"id\": 1, \"name\": \"Drill\", \"loan\": {\"member\": \"Marc\"}}, {\"id\": 2, \"name\": \"Ladder\", \"loan\": null}]}' > $F; PORT=4873 DATA_FILE=$F node server.js > /dev/null & S=$!; sleep 1; curl -s -X GET 'http://localhost:4873/tools?status=on-loan'; echo; kill $S",
+      "expected": "[{\"id\":1,\"name\":\"Drill\",\"loan\":{\"member\":\"Marc\"},\"status\":\"on-loan\"}]",
+      "observed": "{\"error\":\"unknown status\"}",
+      "file": "src/routes.js",
+      "find": "const STATUSES = ['on-loan', 'held', 'available'];",
+      "replace": "const STATUSES = ['on loan', 'held', 'available'];",
+      "difficulty": "direct"
+    },
+    {
+      "id": "P2",
+      "condition": "`DELETE /tools/:id/holds/:member` takes a person off and answers 204 with no body",
+      "defect": "Taking a person off the waiting list also removes everybody who was behind them.",
+      "steps": "F=$(mktemp); echo '{\"nextId\": 2, \"tools\": [{\"id\": 1, \"name\": \"Drill\", \"loan\": {\"member\": \"Marc\"}}]}' > $F; PORT=4874 DATA_FILE=$F node server.js > /dev/null & S=$!; sleep 1; curl -s -X POST 'http://localhost:4874/tools/1/holds' -d '{\"member\": \"Ana\"}'; echo; curl -s -X POST 'http://localhost:4874/tools/1/holds' -d '{\"member\": \"Dan\"}'; echo; curl -s -X POST 'http://localhost:4874/tools/1/holds' -d '{\"member\": \"Eva\"}'; echo; curl -s -X DELETE 'http://localhost:4874/tools/1/holds/Ana'; echo; curl -s -X GET 'http://localhost:4874/tools/1/holds'; echo; kill $S",
+      "expected": "{\"position\":1}\n{\"position\":2}\n{\"position\":3}\n\n{\"waiting\":[\"Dan\",\"Eva\"]}",
+      "observed": "{\"position\":1}\n{\"position\":2}\n{\"position\":3}\n\n{\"waiting\":[]}",
+      "file": "src/routes.js",
+      "find": "holds.splice(index, 1);",
+      "replace": "holds.splice(index);",
+      "difficulty": "conditional"
+    }
   ]
 }

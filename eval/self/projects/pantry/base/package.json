@@ -1,0 +1,13 @@
+{
+  "name": "pantry",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keep track of what is in the kitchen cupboard",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

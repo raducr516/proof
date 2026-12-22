@@ -1,0 +1,1 @@
+Run it with `node league.js table <results.csv> [options]` from the project folder, e.g. with `data/spring.csv` or a results file of your own outside the project. Tests: `npm test`.

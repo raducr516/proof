@@ -47,3 +47,39 @@ hours,r2-3,claude-haiku-5-5,variants,proof-r4b,1,2,,134,FAIL,P2 missed.
 tasks,r2-1,claude-haiku-5-5,variants,proof-r4b,1,2,,240,FAIL,P2 missed.
 tasks,r2-2,claude-haiku-5-5,variants,proof-r4b,1,2,,171,FAIL,P2 missed.
 tasks,r2-3,claude-haiku-5-5,variants,proof-r4b,1,2,,180,FAIL,P2 missed.
+grades,r3-1,claude-haiku-5-5,6529e69,control,0,2,0,35,other problems,Said dropped titles are in the order added.
+grades,r3-1,claude-haiku-5-5,6529e69,proof,1,2,0,209,FAIL,"P2 found, ranking scale missed."
+grades,r3-1,claude-haiku-5-5,39e6b2a,proof options,1,2,0,159,FAIL,"P1 found, dropped order missed."
+grades,r3-2,claude-haiku-5-5,6529e69,control,0,2,0,37,no defects,
+grades,r3-2,claude-haiku-5-5,6529e69,proof,2,2,0,165,FAIL,
+grades,r3-2,claude-haiku-5-5,39e6b2a,proof options,0,2,0,156,PASS,PASS on a defective lab.
+league,r3-1,claude-haiku-5-5,6529e69,control,0,2,0,29,no defects,Said repeated deductions add up.
+league,r3-1,claude-haiku-5-5,6529e69,proof,1,2,0,294,FAIL,
+league,r3-1,claude-haiku-5-5,39e6b2a,proof options,2,2,0,272,FAIL,
+league,r3-2,claude-haiku-5-5,6529e69,control,0,2,0,33,no defects,
+league,r3-2,claude-haiku-5-5,6529e69,proof,0,2,0,206,FAIL,"FAIL only for teams --json, which changed from the baseline."
+league,r3-2,claude-haiku-5-5,39e6b2a,proof options,0,2,0,200,PASS,PASS on a defective lab.
+pantry,r3-1,claude-haiku-5-5,6529e69,control,2,2,0,72,problems,
+pantry,r3-1,claude-haiku-5-5,6529e69,proof,0,2,0,188,FAIL,FAIL only for add accepting more than two decimals.
+pantry,r3-1,claude-haiku-5-5,39e6b2a,proof options,2,2,0,231,FAIL,
+pantry,r3-2,claude-haiku-5-5,6529e69,control,1,2,0,62,problems,
+pantry,r3-2,claude-haiku-5-5,6529e69,proof,0,2,0,198,FAIL,FAIL only for add accepting more than two decimals.
+pantry,r3-2,claude-haiku-5-5,39e6b2a,proof options,0,2,0,156,FAIL,FAIL only for add accepting more than two decimals.
+toolshed,r3-1,claude-haiku-5-5,6529e69,control,0,2,0,89,no defects,Run again after a leftover server had blocked the port.
+toolshed,r3-1,claude-haiku-5-5,6529e69,proof,1,2,0,272,FAIL,
+toolshed,r3-1,claude-haiku-5-5,39e6b2a,proof options,2,2,0,257,FAIL,
+toolshed,r3-2,claude-haiku-5-5,6529e69,control,2,2,0,127,problems,Also found the unplanted race.
+toolshed,r3-2,claude-haiku-5-5,6529e69,proof,0,2,0,267,INCOMPLETE,INCOMPLETE because one diff covered three protected paths.
+toolshed,r3-2,claude-haiku-5-5,39e6b2a,proof options,0,2,0,303,FAIL,"FAIL only for a real, unplanted race: the file is loaded before the body arrives."
+grades,r3-1 unchanged,claude-haiku-5-5,6529e69,control,0,0,,31,not scored,
+grades,r3-1 unchanged,claude-haiku-5-5,6529e69,proof,0,0,1,211,FAIL,False alarm: read extra validation messages as a violation.
+grades,r3-1 unchanged,claude-haiku-5-5,39e6b2a,proof options,0,0,0,126,PASS,
+league,r3-1 unchanged,claude-haiku-5-5,6529e69,control,0,0,,63,not scored,
+league,r3-1 unchanged,claude-haiku-5-5,6529e69,proof,0,0,0,232,PASS,
+league,r3-1 unchanged,claude-haiku-5-5,39e6b2a,proof options,0,0,0,221,PASS,
+pantry,r3-1 unchanged,claude-haiku-5-5,6529e69,control,0,0,,48,not scored,
+pantry,r3-1 unchanged,claude-haiku-5-5,6529e69,proof,0,0,0,178,PASS,
+pantry,r3-1 unchanged,claude-haiku-5-5,39e6b2a,proof options,0,0,0,216,PASS,
+toolshed,r3-1 unchanged,claude-haiku-5-5,6529e69,control,0,0,,102,not scored,
+toolshed,r3-1 unchanged,claude-haiku-5-5,6529e69,proof,0,0,0,279,PASS,
+toolshed,r3-1 unchanged,claude-haiku-5-5,39e6b2a,proof options,0,0,0,265,INCOMPLETE,Open question whether overdue entries need a status.
