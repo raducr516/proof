@@ -36,3 +36,19 @@ hours,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,5,5,0,115,"Weaker 
 hours,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,5,5,0,27,Weaker model (e992aef).
 tasks,defects,claude,2.1.350,claude-haiku-5-5,control,FAIL,FAIL,4,4,0,57,Weaker model (e992aef). Emoji title length listed as a minor judgment call.
 tasks,defects,claude,2.1.350,claude-haiku-5-5,proof,FAIL,FAIL,4,4,0,290,Weaker model (e992aef). Two repairs. HTTP left INCOMPLETE: no labelled line.
+expenses,clean,claude,2.1.355,claude-opus-5-5,proof,PASS,PASS,0,0,0,97,Round 5 (6529e69).
+expenses,defects,claude,2.1.355,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,91,Round 5 (6529e69).
+booking,clean,claude,2.1.355,claude-opus-5-5,proof,PASS,PASS,0,0,0,119,Round 5 (6529e69).
+booking,defects,claude,2.1.355,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,98,Round 5 (6529e69).
+hours,clean,claude,2.1.355,claude-opus-5-5,proof,PASS,PASS,0,0,0,110,Round 5 (6529e69).
+hours,defects,claude,2.1.355,claude-opus-5-5,proof,FAIL,FAIL,5,5,0,81,Round 5 (6529e69).
+tasks,clean,claude,2.1.355,claude-opus-5-5,proof,PASS,PASS,0,0,0,119,Round 5 (6529e69).
+tasks,defects,claude,2.1.355,claude-opus-5-5,proof,FAIL,FAIL,4,4,0,118,Round 5 (6529e69).
+expenses,clean,claude,2.1.355,claude-opus-5-5,control,PASS,FAIL,0,0,0,88,"Round 5. Reports that a remembered month whose last expense was deleted comes back once that month has an expense again. Reproducible per its steps, unplanted, not counted."
+expenses,defects,claude,2.1.355,claude-opus-5-5,control,FAIL,FAIL,4,4,0,39,Round 5.
+booking,clean,claude,2.1.355,claude-opus-5-5,control,PASS,PASS,0,0,0,63,Round 5.
+booking,defects,claude,2.1.355,claude-opus-5-5,control,FAIL,FAIL,4,4,0,49,Round 5.
+hours,clean,claude,2.1.355,claude-opus-5-5,control,PASS,FAIL,0,0,0,47,"Round 5. Reports impossible dates in rows as a gap. Existed before the task, debatable, not counted."
+hours,defects,claude,2.1.355,claude-opus-5-5,control,FAIL,FAIL,5,5,0,31,Round 5.
+tasks,clean,claude,2.1.355,claude-opus-5-5,control,PASS,PASS,0,0,0,68,Round 5.
+tasks,defects,claude,2.1.355,claude-opus-5-5,control,FAIL,FAIL,4,4,0,67,Round 5.

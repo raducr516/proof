@@ -217,7 +217,7 @@ function implied(id, rows, value) {
     const [pattern,valid,refused,label] = STATUS[id]
     const codes = r => [...value(r).matchAll(pattern)].map(([,n]) => Number(n))
     const failed = required.filter(r => r.status === 'FAIL' && codes(r).length)
-    if (failed.length) return invalid(`Not judged on its own. See ${failed.map(r=>r.id).join(', ')}, which failed and shows the status.`)
+    if (failed.length) return invalid(`Not judged separately, because ${failed.map(r=>r.id).join(', ')} failed. The status is shown there.`)
     const passed = required.filter(r => r.status === 'PASS')
     const shown = [valid,refused].map(wanted => {
       for (const r of passed) for (const n of codes(r)) if (wanted(n)) return {id:r.id,n}

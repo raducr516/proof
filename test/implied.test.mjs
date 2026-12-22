@@ -40,7 +40,7 @@ test('a separate line or row still counts, and a failed requirement is not hidde
   assert.deepEqual(run(t,'cli',log+'\nEXIT 0 and 2').finish(2).repair.map(r=>r.id),['EXIT'])
   assert.equal(row(run(t,'cli',log,{rows:[{id:'EXIT',status:'INCOMPLETE',actual:'not run'}]}).finish(2),'EXIT').actual,'not run')
   const failed = run(t,'cli',log,{pass:['R1'],rows:[{id:'R2',status:'FAIL'}]}).finish(1)
-  assert.match(row(failed,'EXIT').actual,/See R2, which failed/)
+  assert.match(row(failed,'EXIT').actual,/because R2 failed/)
   assert.equal(row(failed,'EXIT').status,'INCOMPLETE')
   // While a requirement needs repair only that one is named.
   assert.deepEqual(run(t,'cli','R1 saved, exit 0\nother',{}).finish(2).repair.map(r=>r.id),['R2'])
