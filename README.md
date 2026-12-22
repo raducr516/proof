@@ -37,9 +37,9 @@ From the cloned Proof directory, choose the agent you use. Replace the final arg
 | Codex | `node install.mjs codex /path/to/project` | `$proof` |
 | Claude Code | `node install.mjs claude /path/to/project` | `/proof` |
 
-The installer creates `.agents/skills/proof` for Codex or `.claude/skills/proof` for Claude Code. Each package includes its explicit-invocation policy and license. Existing installations are left intact.
+The installer creates `.agents/skills/proof` for Codex or `.claude/skills/proof` for Claude Code. Each package includes its explicit-invocation policy and license. Existing installations are left intact. To have Proof in every project, use your home folder as the path (`node install.mjs claude ~`).
 
-**Before implementation**, establish a known baseline that includes the skill. For a clean Git project, record the output of `git rev-parse HEAD` and confirm `git status --porcelain --untracked-files=all` is empty. If you have pre-existing changes, keep a record of them. Unknown attribution leaves the scope check incomplete. Never commit private files just to obtain a clean status.
+**Before implementation**, establish a known baseline that includes the skill. For a clean Git project, record the output of `git rev-parse HEAD` and confirm `git status --porcelain --untracked-files=all` is empty. The files of a Proof copy installed in the project do not count as changes while they are untracked. If you have pre-existing changes, keep a record of them. Unknown attribution leaves the scope check incomplete. Never commit private files just to obtain a clean status.
 
 To upgrade, move your existing Proof folder outside the project, install the new version and restart your agent. To uninstall, remove only that Proof folder. Saved preferences and reports are separate.
 
@@ -91,7 +91,7 @@ One-off requests override saved preferences. Save settings only for the current 
 | **FAIL** | 1 | At least one failure is demonstrated in a valid run. Other checks may still be blocked. |
 | **INCOMPLETE** | 2 | Evidence is missing, a criterion is unclear, the environment is blocked or the run is invalid. |
 
-The count covers functional requirements only. **SUITE** checks automated tests. **SCOPE** checks change boundaries. When the task allows changes anywhere, the brief says so and SCOPE lists the changed files. A web run adds **DESKTOP**, **MOBILE** and **CONSOLE**. Deep web verification adds **NETWORK** and **OVERFLOW**.
+The count covers functional requirements only. **SUITE** checks automated tests. A requirement can list **cases**, such as two output formats, and passes only when each one has its own observed value. **SCOPE** checks change boundaries. When the task allows changes anywhere, the brief says so and SCOPE lists the changed files. A web run adds **DESKTOP**, **MOBILE** and **CONSOLE**. Deep web verification adds **NETWORK** and **OVERFLOW**.
 
 Every valid completed run includes `report.json`, evidence and a digest manifest in a private folder outside the project. Ask for Markdown, standalone HTML or PDF. PDF export uses local Chrome or Chromium and falls back to HTML when unavailable. Set `PROOF_CHROME` to an absolute, trusted browser executable path for custom installations.
 
@@ -110,9 +110,9 @@ Replay verifies saved digests without rerunning tests. Diff compares check IDs a
 
 ## Trust boundaries
 
-- Run only trusted, non-mutating commands. The wrapper captures output and exit status but does not sandbox test code. It limits execution to 120 seconds and bounds captured output.
-- Automatic suite grading currently recognizes Node TAP summaries. For `npm test` and other package scripts (pnpm, Yarn, `node --run`) Proof adds `--test-reporter=tap` to `NODE_OPTIONS`, keeps any options already set and shows the variable in the recorded action. It adds nothing when the user or a script already chooses a reporter. Skipped, empty, partial or unrecognized results stay INCOMPLETE. After an unrecognized result with exit code 0, or a reporter conflict caused by that variable, one more capture is allowed in the same run, and the report shows both.
-- Git checks compare HEAD, the index and non-ignored working files at checkpoints. They cannot detect every transient edit or external side effect. Explicit no-Git mode can attest source stability only.
+- Run only trusted, non-mutating commands. The wrapper captures output and exit status but does not sandbox test code. It stops the command and everything it started after 120 seconds, or after the `suiteTimeout` set in the brief (up to 1800), and at 16 MiB of output. Long logs are shortened in the middle when saved.
+- Automatic suite grading reads Node TAP and the summaries of pytest, unittest, Jest and Vitest. For `npm test` and other package scripts (pnpm, Yarn, `node --run`) Proof adds `--test-reporter=tap` to `NODE_OPTIONS`, keeps any options already set and shows the variable in the recorded action. It adds nothing when the user or the script being run already chooses a reporter. Python commands run with `PYTHONDONTWRITEBYTECODE=1`. Skipped, empty, partial or unrecognized results stay INCOMPLETE. After an unrecognized result with exit code 0, or a reporter conflict caused by that variable, one more capture is allowed in the same run, and the report shows both.
+- Git checks compare HEAD, the index and non-ignored working files at checkpoints. They cannot detect every transient edit or external side effect. Edits hidden with `assume-unchanged` or `skip-worktree` leave SCOPE incomplete. Submodules and nested worktrees count as one entry. Explicit no-Git mode can attest source stability only.
 - An agent still decides which requirements to extract and whether evidence is relevant. Hashes detect changes relative to the stored manifest. Someone able to rewrite all run files can also replace those hashes.
 - Use synthetic inputs. Review screenshots, metadata and logs before sharing. Text filtering is limited. The Proof CLI has no telemetry. Your agent and test commands have their own data policies.
 

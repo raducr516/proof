@@ -56,6 +56,10 @@ test('two requirements, a viewport pair, CONSOLE, or an unknown ID never share a
   f.obs({log:'R1, CONSOLE: saved, no errors\nR2 400\nDESKTOP 1440: ok\n'+rest,rows:all})
   p = problems(f.finish(2))
   assert.match(p.R1,/shares CONSOLE, which needs its own line/)
+  // "Consolidated" is not about the console.
+  const k = setup(t,{...ui,requirements:[{id:'R1',quote:'Show a consolidated report',expect:'one report'},two.requirements[1]]})
+  k.obs({log:'R1, CONSOLE: one report, no errors\nR2 400\nDESKTOP 1440: ok\n'+rest,rows:all})
+  assert.match(problems(k.finish(2)).R1,/shares CONSOLE, which needs its own line/)
   // A requirement about the console is the same observation as CONSOLE.
   const g = setup(t,{...ui,requirements:[two.requirements[0],{id:'R2',quote:'No errors in the browser console',expect:'[]'}]})
   const same = line => g.obs({log:`R1 saved\n${line}\nDESKTOP 1440: ok\nMOBILE 390: ok`,rows:all})

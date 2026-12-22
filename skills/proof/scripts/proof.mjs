@@ -27,7 +27,7 @@ async function main([command,...args]) {
     if (split >= 0) checkCommand(argv)
     const started = init(dir,flags(args,['--no-git']).has('--no-git'))
     if (split < 0) return started
-    const suite = execute(dir,argv)
+    const suite = await execute(dir,argv)
     return {...started,suite,status:suite.status}
   }
   if (command==='exec') {

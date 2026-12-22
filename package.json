@@ -1,6 +1,6 @@
 {
   "name": "proof-local-verification",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Check completed work against the original request with fresh local evidence.",
   "type": "module",

@@ -2,6 +2,11 @@ export const text = x => typeof x === 'string' && x.trim().length > 0
 const pathRule = x => text(x) && !/[\\*?\x00]/.test(x) &&
   x.split('/').every(part => part && part !== '.' && part !== '..')
 
+// Named situations a requirement must hold in, such as output formats, write
+// operations or option combinations. Each needs its own observed value.
+const caseList = x => Array.isArray(x) && x.length > 0 && new Set(x).size === x.length &&
+  x.every(name => text(name) && name.length <= 60 && !/[|:\r\n]/.test(name))
+
 export function checks(b, o) {
   if (!text(b?.run) || b.run !== o?.run || typeof b.ui !== 'boolean' ||
       !text(b.scope) || !(b.base === null || text(b.base)) ||
@@ -19,14 +24,18 @@ export function checks(b, o) {
   if ('preexisting' in b && (!b.preexisting || typeof b.preexisting !== 'object' ||
       Array.isArray(b.preexisting) || !Object.entries(b.preexisting).every(([name,h]) =>
         pathRule(name) && text(h) && /^[a-f0-9]{64}$/.test(h)))) throw Error('Invalid prior file list')
+  if ('suiteTimeout' in b && !(Number.isInteger(b.suiteTimeout) && b.suiteTimeout > 0 && b.suiteTimeout <= 1800))
+    throw Error('suiteTimeout must be a whole number of seconds from 1 to 1800')
   const ids = new Set()
   const list = Array.from(b.requirements, requirement => {
-    const { id, quote, expect, ambiguous } = requirement ?? {}
+    const { id, quote, expect, ambiguous, cases } = requirement ?? {}
     if (!text(id) || !/^R[1-9][0-9]*$/.test(id) || ids.has(id) ||
         !text(quote) || !text(expect) || (ambiguous !== undefined && typeof ambiguous !== 'boolean'))
       throw Error('Requirement invalid or duplicated')
+    if (cases !== undefined && !caseList(cases))
+      throw Error(id+': cases must be a list of distinct short names without | or :')
     ids.add(id)
-    return { id, quote, expect, ...(ambiguous && {ambiguous}) }
+    return { id, quote, expect, ...(cases && {cases}), ...(ambiguous && {ambiguous}) }
   })
   // Path limits are stated up front, so a missing rule is caught at init
   // rather than as an INCOMPLETE scope at the end.

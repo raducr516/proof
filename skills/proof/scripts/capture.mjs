@@ -1,9 +1,11 @@
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { clean as scrub } from './reports.mjs'
 import { create } from './files.mjs'
+import { FAILED, summary } from './runners.mjs'
 
 // Node counts an empty file as one successful top-level test. Match its raw
 // TAP name before redaction, including escaped backslashes and hash signs.
@@ -39,12 +41,35 @@ function documents(stdout, script) {
     }
     if (counts.length < KEYS.length) return
     docs.push(counts)
+    // --experimental-test-coverage adds its table after the summary.
+    if (lines[i] === '# start of coverage report') {
+      while (i < lines.length && lines[i] !== '# end of coverage report') i++
+      if (i++ === lines.length) return
+    }
     i--
   }
   if (docs.length) return docs
 }
 
+// Suites that are not TAP: read the summary their runner prints. Mixed with
+// TAP, or next to a failure sign the summary does not count, it proves nothing.
+function other(stdout, p) {
+  const plain = stripVTControlCharacters(stdout), errors = stripVTControlCharacters(p.stderr || '')
+  const found = summary(plain,errors)
+  if (!found || /^TAP version 13$/m.test(plain))
+    return ['INCOMPLETE','Unrecognized suite summary. Proof reads Node TAP, pytest, unittest, Jest and Vitest.']
+  const {runners,passed,failed,rest} = found
+  const actual = [passed+' passed', failed+' failed', ...Object.entries(rest).map(([k,n])=>n+' '+k)].join(', ')+' ('+runners.join(', ')+')'
+  if (failed) return ['FAIL',actual]
+  if (!passed || Object.keys(rest).length || p.status !== 0) return ['INCOMPLETE','Empty, partial or blocked suite. '+actual]
+  if (FAILED.test(plain+'\n'+errors)) return ['INCOMPLETE','The output shows a failure that the summary does not count. '+actual]
+  return ['PASS',actual]
+}
+
 function classify(stdout, p, {script, added}) {
+  if (p.error?.code === 'ETIMEDOUT')
+    return ['INCOMPLETE',`Command blocked: no result after ${p.seconds} s. A longer suite needs suiteTimeout (seconds) in the brief of a fresh run.`]
+  if (p.error?.code === 'ENOBUFS') return ['INCOMPLETE','Command blocked: over 16 MiB of output']
   if (p.error || p.signal || p.status == null)
     return ['INCOMPLETE','Command blocked: '+(p.error?.code || p.signal || 'no exit status')]
   const quiet = !stdout.split(/\r?\n/).some(line => line.trim() && !(script && NOISE.test(line)))
@@ -53,7 +78,7 @@ function classify(stdout, p, {script, added}) {
   if (added && p.status !== 0 && !/^TAP version 13$/m.test(stdout) && /'--test-reporter'.*'--test-reporter-destination'/.test(p.stderr || ''))
     return ['INCOMPLETE','Reporter conflict: the script sets its own --test-reporter. One more exec is allowed in this run, for example node --test with the test files.']
   const docs = documents(stdout,script)
-  if (!docs) return ['INCOMPLETE','Unrecognized suite summary. Proof reads Node TAP output.']
+  if (!docs) return other(stdout,p)
   const [total,,passed,failed,cancelled,skipped,todo] = SUMMARY.map((_,k) => docs.reduce((sum,d) => sum+d[k],0))
   const actual = [passed+' passed', failed+' failed', skipped+' skipped',cancelled+' cancelled',todo+' todo'].join(', ')
     + (docs.length > 1 ? ' in '+docs.length+' TAP documents' : '')
@@ -87,22 +112,81 @@ export function checkCommand(argv) {
   if (!paths.some(runnable)) throw Error('Test command not found or not executable: '+name)
 }
 
-// True when the project's own scripts choose a test reporter. Adding another
-// one through NODE_OPTIONS would make Node refuse to start.
-function ownReporter() {
+// True when the script being run, or one it calls, chooses a test reporter.
+// Adding another one through NODE_OPTIONS would make Node refuse to start. An
+// unrelated script such as test:spec does not count.
+function ownReporter(args) {
   try {
     const {scripts} = JSON.parse(readFileSync('package.json','utf8'))
-    return Object.values(scripts ?? {}).some(s => String(s).includes('--test-reporter'))
+    const all = Object.keys(scripts ?? {}), words = args.flatMap(a => a.replace(/^--run=/,'').split('='))
+    const todo = all.filter(name => words.includes(name) || (name === 'test' && words.includes('t')))
+    const seen = new Set(todo.length ? todo : all)
+    for (const name of seen) {
+      if (String(scripts[name]).includes('--test-reporter')) return true
+      for (const next of all)
+        if (next === 'pre'+name || next === 'post'+name || String(scripts[name]).split(/[\s;&|"'()]+/).includes(next)) seen.add(next)
+    }
+    return false
   } catch {
     return false
   }
 }
 
+const MiB = 1024 ** 2
+
+// Runs the command in its own process group, so a suite that hangs or floods
+// its output is stopped with everything it started, not only the package
+// manager in front of it. The same holds when Proof itself is interrupted.
+function run(command, args, env, seconds) {
+  return new Promise(resolve => {
+    const own = process.platform !== 'win32'
+    const child = spawn(command,args,{shell:false,env,detached:own,stdio:['ignore','pipe','pipe']})
+    const out = {stdout:[],stderr:[]}, size = {stdout:0,stderr:0}
+    let error
+    const kill = () => { try { own ? process.kill(-child.pid,'SIGKILL') : child.kill('SIGKILL') } catch { /* Already gone. */ } }
+    const stop = code => {
+      if (error) return
+      error = {code}
+      kill()
+      // A process that left the group can still hold the pipes open.
+      setTimeout(() => { child.stdout.destroy(); child.stderr.destroy() },1000).unref()
+    }
+    const interrupted = signal => { kill(); process.exit(signal === 'SIGINT' ? 130 : 143) }
+    const signals = ['SIGINT','SIGTERM','SIGHUP']
+    for (const signal of signals) process.once(signal,interrupted)
+    const timer = setTimeout(stop,seconds*1000,'ETIMEDOUT')
+    for (const name of ['stdout','stderr']) child[name].on('data',chunk => {
+      if (error) return
+      out[name].push(chunk)
+      if ((size[name] += chunk.length) > 16*MiB) stop('ENOBUFS')
+    })
+    let settled = false
+    const done = (status,signal) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      for (const name of signals) process.off(name,interrupted)
+      resolve({status,signal,error,seconds,stdout:Buffer.concat(out.stdout).toString(),stderr:Buffer.concat(out.stderr).toString()})
+    }
+    child.on('error',e => { error ??= e; done(null,null) })
+    child.on('close',done)
+  })
+}
+
+// The saved log stays under the 4 MiB limit of an evidence file. The summary
+// is read from the full output before the middle is dropped.
+function shorten(output, keep) {
+  if (output.length <= keep) return output
+  const half = keep/2
+  return output.slice(0,half)+`\n[${output.length-keep} characters omitted]\n`+output.slice(-half)
+}
+
 // A direct `node --test` gets the TAP reporter as an argument. A package
 // script (npm, pnpm, yarn, node --run) gets it through NODE_OPTIONS, added to
 // any options already set, unless a reporter is already chosen. The recorded
-// action names the variable whenever Proof set it.
-export function capture(dir, argv, file = 'suite.log') {
+// action names the variable whenever Proof set it. Python is told not to write
+// __pycache__, which would count as a change to a project that does not ignore it.
+export async function capture(dir, argv, file = 'suite.log', seconds = 120) {
   checkCommand(argv)
   const [command,...args] = argv
   const name = basename(command).replace(/\.(?:exe|cmd)$/i,'')
@@ -112,20 +196,21 @@ export function capture(dir, argv, file = 'suite.log') {
   if (name === 'node' && args.includes('--test') && !reporter &&
       !args.some(a => a.startsWith('--test-reporter')))
     args.splice(args.indexOf('--test')+1,0,'--test-reporter=tap')
-  const added = script && !reporter && !ownReporter()
+  const added = script && !reporter && !ownReporter(args)
   const options = [env.NODE_OPTIONS?.trim(),'--test-reporter=tap'].filter(Boolean).join(' ')
   if (added) {
     env.PROOF_NODE_OPTIONS = env.NODE_OPTIONS ?? ''
     env.NODE_OPTIONS = options+' --require '+JSON.stringify(fileURLToPath(new URL('tap.cjs',import.meta.url)))
   }
-  const action = scrub((added ? 'NODE_OPTIONS='+JSON.stringify(options+' --require tap.cjs')+' ' : '')+JSON.stringify([command,...args]))
+  const python = /^(?:python[\d.]*|pytest|py\.test|uv|poetry|pipenv|hatch|tox|nox)$/.test(name) && !env.PYTHONDONTWRITEBYTECODE
+  if (python) env.PYTHONDONTWRITEBYTECODE = '1'
+  const action = scrub((python ? 'PYTHONDONTWRITEBYTECODE=1 ' : '')+(added ? 'NODE_OPTIONS='+JSON.stringify(options+' --require tap.cjs')+' ' : '')+JSON.stringify([command,...args]))
   const start = performance.now()
-  const p = spawnSync(command,args,{shell:false,encoding:'utf8',timeout:120000,env,
-    killSignal:'SIGKILL',maxBuffer:1024*1024,stdio:['ignore','pipe','pipe']})
+  const p = await run(command,args,env,seconds)
   const durationMs = Math.round(performance.now()-start)
-  const stdout = p.stdout || ''
+  const {stdout} = p
   const [status,actual] = classify(stdout,p,{script,added})
-  const sha256 = create(dir,file,[action,actual,scrub(stdout),scrub(p.stderr || '')].join('\n'))
+  const sha256 = create(dir,file,[action,actual,shorten(scrub(stdout),900000),shorten(scrub(p.stderr),300000)].join('\n'))
   return {id:'SUITE',status,action,actual,exitCode:p.status,signal:p.signal,durationMs,file,sha256,
     ...(retry(status,actual,p) && {retry:true})}
 }

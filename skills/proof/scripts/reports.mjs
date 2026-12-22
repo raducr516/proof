@@ -187,6 +187,7 @@ const cells = row => [row.id, row.status, row.expect, row.actual]
 function details(row, notes) {
   return [
     ['Request', row.quote],
+    ['Cases', row.cases?.join(', ')],
     ['Action', row.action],
     ['Exit code', row.exitCode],
     ['Earlier attempt', row.earlier && [row.earlier.action, 'exit ' + row.earlier.exitCode, row.earlier.actual, row.earlier.file].join(' · ')],

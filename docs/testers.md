@@ -1,4 +1,4 @@
-# Proof v0.2.0 · Tester guide
+# Proof v0.3.0 · Tester guide
 
 **Time needed** — about 10 minutes for the first check. Use a disposable project and synthetic data. You need Git, Node.js 22+ and either Codex or Claude Code.
 

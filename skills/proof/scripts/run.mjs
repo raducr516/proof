@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync, unlinkSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { bytes, create, digest, read, readTextFile } from './files.mjs'
-import { outside, snapshot, scope, stable } from './state.mjs'
+import { outside, record, scope, stable, survey } from './state.mjs'
 import { checks, text } from './contract.mjs'
 import { capture } from './capture.mjs'
 import { LOG, evaluate, squash, textName, verifyArtifacts } from './verdict.mjs'
@@ -26,9 +26,10 @@ export function init(dir,noGit) {
   if (b?.run !== basename(dir)) throw Error('Run name must match directory')
   const settings = config([],Object.fromEntries(['level','pdf','evidence'].filter(k=>k in b).map(k=>[k,b[k]])))
   const controls = checks({...b,level:settings.level},{run:b.run,rows:[]}).map(c=>c.id)
-  const state = snapshot(noGit)
+  const {state,entries} = survey(noGit)
   const initial = {run:b.run,version:2,startedAt:new Date().toISOString(),root:process.cwd(),
     brief:hash(dir,'brief.json'),settings,state,scope:scope(b,state)}
+  record(dir,entries)
   create(dir,'start.sha256',create(dir,'start.json',initial))
   return {run:b.run,settings,controls}
 }
@@ -45,7 +46,7 @@ function current(dir) {
   // run from. An agent that has moved into RUN would otherwise be refused.
   if (text(start.root)) process.chdir(start.root)
   if (!outside('.',dir)) throw Error('Run directory inside project')
-  stable(start.state)
+  stable(start.state,dir)
   return start
 }
 
@@ -65,14 +66,16 @@ const RETRY = ['suite-retry.json','suite-retry.sha256','suite-retry.log']
 // The suite runs once. A second capture is allowed only when the first is
 // marked retry: it exited 0 in an unrecognized format, or the reporter Proof
 // added stopped the script. The report keeps both.
-export function execute(dir,argv) {
+export async function execute(dir,argv) {
   const start = current(dir)
   const again = present(dir,'suite.json') || present(dir,'suite.log')
   const first = again && present(dir,'suite.json') && receipt(dir,'suite',start.run)
   if (again && (!first.retry || RETRY.some(name=>present(dir,name)))) throw Error('Suite already captured')
   const name = again ? 'suite-retry' : 'suite'
-  const suite = capture(dir,argv,name+'.log')
+  const suite = await capture(dir,argv,name+'.log',read(dir,'brief.json').suiteTimeout)
   create(dir,name+'.sha256',create(dir,name+'.json',{run:start.run,start:hash(dir,'start.json'),suite}))
+  // Caught here, before the probes, instead of at the end of the run.
+  stable(start.state,dir,'The test command changed the project, so this run cannot be sealed.')
   return suite
 }
 
@@ -99,7 +102,7 @@ const reserved = name => name.startsWith('proof-') || ['suite.log','suite-retry.
 function expand(raw) {
   if (raw?.pass !== undefined && (!Array.isArray(raw.pass) || !raw.pass.every(text)))
     throw Error('pass must be a list of check IDs, each resting on its labelled log line')
-  const listed = Array.isArray(raw?.rows) ? raw.rows : raw?.pass && raw.rows === undefined ? [] : null
+  const listed = Array.isArray(raw?.rows) ? raw.rows : raw && typeof raw === 'object' && raw.rows === undefined ? [] : null
   if (!listed) return raw
   const shared = row => row && typeof row === 'object' && row.file === undefined && row.output === undefined &&
     row.action === undefined && text(raw.action) ? {...row, action:raw.action} : row
@@ -210,7 +213,7 @@ export function finish(dir) {
   report.startedAt = start.startedAt
   report.finishedAt = new Date().toISOString()
   verifyArtifacts(report,dir)
-  stable(start.state)
+  stable(start.state,dir)
   const saved = create(dir,'report.json',report)
   create(dir,'manifest.json',{source,saved})
   return report
@@ -245,7 +248,7 @@ export function compare(before,after) {
     changes:[...new Set([...a.keys(),...b.keys()])].map(id=>{
       const x = a.get(id), y = b.get(id)
       const change = !x ? 'added' : !y ? 'removed'
-        : x.quote!==y.quote || x.expect!==y.expect ? 'criteria changed'
+        : x.quote!==y.quote || x.expect!==y.expect || String(x.cases)!==String(y.cases) ? 'criteria changed'
         : x.status===y.status ? 'unchanged' : x.status+' → '+y.status
       return {id,change}
     })}

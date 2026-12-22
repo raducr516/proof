@@ -80,7 +80,7 @@ function rejection(dir, {id, action, actual, file}, reused) {
 // The exception is CONSOLE with a requirement about the console itself, such
 // as "No errors in the browser console": that is the same observation.
 const SHAREABLE = ['HTTP','EXIT','BOUNDARY']
-const aboutConsole = check => /^R\d+$/.test(check.id) && /[ck]onsol/i.test(check.quote+' '+check.expect)
+const aboutConsole = check => /^R\d+$/.test(check.id) && /\b[ck]onsol(?!id)/i.test(check.quote+' '+check.expect)
 
 // A line belongs to the checks it starts with: one ID as a whole token,
 // "R1 ok" or "R1: ok" but never "R10 ok", or IDs joined by commas when one
@@ -109,7 +109,7 @@ function labels(raw, ids, consoleIds) {
 function locate(log, {id, actual}, ids) {
   const own = log.entries.filter(l => l.ids.includes(id))
   const shared = line => line.problem ? {problem:`${id}: ${line.problem}`}
-    : {lines:[line.n,line.n], with:line.ids.filter(other=>other!==id)}
+    : {lines:[line.n,line.n], value:line.value, with:line.ids.filter(other=>other!==id)}
   if (!text(actual)) {
     const distinct = new Set(own.map(l=>l.text)).size
     if (distinct > 1) return {problem:`${id}: the log has ${distinct} different lines labelled ${id}. Print one line per check, or copy actual verbatim.`}
@@ -133,10 +133,19 @@ function locate(log, {id, actual}, ids) {
   for (let i = log.output.indexOf(want); i >= 0; i = log.output.indexOf(want,i + 1)) {
     found = true
     const lines = [at(i), at(i + want.length - 1)]
-    if (!log.entries.some(l => l.n >= lines[0] && l.n <= lines[1] && others.has(l.n))) return {actual, lines}
+    if (!log.entries.some(l => l.n >= lines[0] && l.n <= lines[1] && others.has(l.n)))
+      return {actual, lines, value:log.entries.filter(l => l.n >= lines[0] && l.n <= lines[1]).map(l=>l.text).join(' | ')}
   }
   return {problem: found ? `${id}: actual occurs only in lines labelled for other checks. Print a line that starts with ${id}, or label that line with both IDs, such as "R5, HTTP: ...", when it proves both.`
     : `${id}: actual does not occur in the log. Copy the decisive line verbatim as actual, or omit actual and print a line that starts with ${id}.`}
+}
+
+// Cases of a requirement without a value in its evidence. A line gives them as
+// "R1 text: exit 3 | json: exit 3", or "R1 text, json: exit 3" when they agree.
+function unseen(cases, value) {
+  const parts = value.split('|').map(part => /^([^:]*):\s*\S/.exec(part)?.[1].toLowerCase() ?? '')
+  const bounded = name => new RegExp('(?<![\\p{L}\\p{N}_-])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','u')
+  return cases.filter(name => !parts.some(part => bounded(squash(name).toLowerCase()).test(part)))
 }
 
 // An omitted row keeps the run open. The agent adds it from output already
@@ -168,6 +177,10 @@ function observed(dir, row, check, reused, place) {
     problems.push('Missing action or actual: add action to the row, or one top-level action for all rows resting on the log.')
   if (place?.problem) problems.push(place.problem)
   else if (!place && (!text(action) || !text(actual) || !hash || reused)) problems.push(rejection(dir,row,reused))
+  if (check.cases && status === 'PASS' && !problems.length && !place?.quiet) {
+    const missing = unseen(check.cases,place ? place.value : evidence(dir,file)?.lines?.join(' | ') ?? actual)
+    if (missing.length) problems.push(`${check.id}: no observed value for ${missing.join(', ')}. Print each case with its value, as "${check.id} ${check.cases[0]}: <value> | ...". A case you did not test makes the check INCOMPLETE.`)
+  }
   if (problems.length) return repairable(problems.join(' '))
   if (place?.quiet) return {...repairable('Evidence named for repair above'), quiet:true}
   return {...partial,status,actual}

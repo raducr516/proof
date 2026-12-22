@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture } from './helpers.mjs'
@@ -21,6 +21,9 @@ test('local installation keeps both agents explicit and refuses replacement', t=
     assert.ok(JSON.parse(help).usage.length)
     assert.notEqual(spawnSync(process.execPath,[installer,agent,f.cwd]).status,0)
     assert.equal(readFileSync(join(dir,'SKILL.md'),'utf8'),content)
+    const typo = join(f.home,'typo')
+    assert.match(spawnSync(process.execPath,[installer,agent,typo],{encoding:'utf8'}).stderr,/^Project folder not found: /)
+    assert.equal(existsSync(typo),false)
   }
 })
 test('published skill example actually runs with fresh evidence and captured suite', t=>{

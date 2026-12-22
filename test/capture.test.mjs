@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from './helpers.mjs'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 test('a skipped suite never passes, even with exit code zero', t => {
@@ -79,4 +79,36 @@ test('a missing Node test target reports a specific blocker, not a failing asser
   assert.equal(result.exitCode,1)
   assert.match(result.actual,/test target/i)
   assert.match(f.read('suite.log'),/absent.test.mjs/)
+})
+test('coverage tables after the Node summary are accepted', t => {
+  const f = fixture(t)
+  f.init()
+  assert.equal(f.call(0,'exec',f.dir,'--',process.execPath,'--test','--experimental-test-coverage','test.mjs').status,'PASS')
+})
+test('a suite over 1 MiB of output is graded and its saved log is shortened', t => {
+  const f = fixture(t,{suite:"import test from 'node:test'; test('one',()=>console.log(('x'.repeat(99)+'\\n').repeat(30000)))"})
+  f.init(); f.exec(); f.observe()
+  assert.match(f.read('suite.log'),/characters omitted/)
+  assert.ok(f.read('suite.log').length < 1.5e6)
+  assert.equal(f.finish(0).status,'PASS')
+})
+test('a hanging suite stops at suiteTimeout with everything it started', t => {
+  const f = fixture(t,{patch:{suiteTimeout:1}})
+  f.write('../hang.mjs',`import {spawn} from 'node:child_process'; import {writeFileSync} from 'node:fs'
+const child = spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'inherit'})
+writeFileSync(${JSON.stringify(join(f.home,'pid'))},String(child.pid)); setInterval(()=>{},1000)`)
+  f.init()
+  const suite = f.call(2,'exec',f.dir,'--',process.execPath,join(f.home,'hang.mjs'))
+  assert.match(suite.actual,/no result after 1 s.*suiteTimeout/)
+  const pid = Number(readFileSync(join(f.home,'pid'),'utf8'))
+  assert.throws(()=>process.kill(pid,0),{code:'ESRCH'})
+  for (const suiteTimeout of [0,1.5,'9',1801]) {
+    const g = fixture(t,{patch:{suiteTimeout}})
+    assert.match(g.call(2,'init',g.dir).reason,/suiteTimeout/)
+  }
+})
+test('a suite that changes the project is reported at once, with the file', t => {
+  const f = fixture(t,{suite:"import test from 'node:test'; import fs from 'node:fs'; test('one',()=>fs.writeFileSync('out.txt','x'))"})
+  f.init()
+  assert.match(f.exec(2).reason,/test command changed the project.*Changed: out\.txt\./)
 })

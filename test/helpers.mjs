@@ -39,7 +39,7 @@ export function fixture(t, { git = true, patch = {}, suite = '' } = {}) {
     delete env.NODE_TEST_CONTEXT
     delete env.NODE_OPTIONS
     Object.assign(env,extra)
-    const p = spawnSync(process.execPath, [cli,...args], {cwd, env, encoding:'utf8',timeout:15000})
+    const p = spawnSync(process.execPath, [f.cli,...args], {cwd, env, encoding:'utf8',timeout:15000})
     assert.ifError(p.error)
     assert.equal(p.status,code,p.stdout+p.stderr)
     return JSON.parse(p.stdout)
@@ -48,5 +48,21 @@ export function fixture(t, { git = true, patch = {}, suite = '' } = {}) {
   const exec = (code = 0) => call(code,'exec',dir,'--',process.execPath,'--test','test.mjs')
   const finish = (code, ...args) => call(code,dir,'--no-pdf',...args)
   const read = name => readFileSync(join(dir,name),'utf8')
-  return {cwd,home,dir,run,write,source,vcs,b,r,observe,call,init,exec,finish,read,env:extra}
+  // cli can be replaced by an installed copy.
+  const f = {cwd,home,dir,run,write,source,vcs,b,r,observe,call,init,exec,finish,read,env:extra,cli}
+  return f
 }
+
+const fail = "import test from 'node:test'; test('bad',()=>{throw Error('broken')})"
+
+// A committed project with these package scripts and extra files.
+export function project(t, scripts, files = {}) {
+  const f = fixture(t)
+  for (const [name,text] of Object.entries({'package.json':JSON.stringify({name:'app',version:'1.0.0',scripts}),
+    'fail.mjs':fail,...files})) f.source(name,text)
+  f.vcs('add','.')
+  f.vcs('-c','user.name=Proof','-c','user.email=test@example.invalid','commit','-qm','scripts')
+  f.init()
+  return f
+}
+export const npm = (f, code, ...args) => f.call(code,'exec',f.dir,'--','npm',...args)

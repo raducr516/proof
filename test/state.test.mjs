@@ -2,7 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture } from './helpers.mjs'
 import { createHash } from 'node:crypto'
-import { readdirSync } from 'node:fs'
+import { readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const installer = fileURLToPath(new URL('../install.mjs',import.meta.url))
 
 test('existing untracked notes can only be excluded with a matching prior digest', t => {
   const hash = createHash('sha256').update('mine').digest('hex')
@@ -84,4 +89,47 @@ test('a task without path limits passes scope only with an attributable baseline
   const h = fixture(t,{git:false,patch:{allowedPaths:undefined,noPathLimits:true}})
   h.init('--no-git'); h.exec(); h.observe()
   assert.match(h.finish(2).rows.find(r=>r.id==='SCOPE').actual,/No Git history/)
+})
+test('an edit hidden by assume-unchanged or skip-worktree cannot pass scope', t => {
+  for (const flag of ['--assume-unchanged','--skip-worktree']) {
+    const f = fixture(t)
+    f.vcs('update-index',flag,'test.mjs')
+    f.source('test.mjs',"import test from 'node:test'; test('weaker',()=>{})")
+    f.init(); f.exec(); f.observe()
+    assert.match(f.finish(2).rows.find(r=>r.id==='SCOPE').actual,/hidden from Git.*test\.mjs/)
+    // The flag alone, an allowed file, or a sparse checkout is not a problem.
+    const g = fixture(t)
+    g.vcs('update-index',flag,'test.mjs','app.mjs')
+    g.source('app.mjs','export default 2')
+    g.init(); g.exec(); g.observe(); g.finish(0)
+  }
+  const h = fixture(t,{patch:{suiteTimeout:60}})
+  h.vcs('update-index','--skip-worktree','test.mjs')
+  rmSync(join(h.cwd,'test.mjs'))
+  h.init(); h.observe([h.r],{suiteBlocker:'Not checked out'})
+  assert.equal(h.finish(2).rows.find(r=>r.id==='SCOPE').status,'PASS')
+})
+test('the running Proof copy may be untracked in the project, other files beside it may not', t => {
+  for (const extra of [false,true]) {
+    const f = fixture(t)
+    const skill = execFileSync(process.execPath,[installer,'claude',f.cwd],{encoding:'utf8'}).trim()
+    if (extra) writeFileSync(join(skill,'notes.txt'),'x')
+    f.cli = join(skill,'scripts/proof.mjs')
+    f.init(); f.exec(); f.observe()
+    const scope = f.finish(extra ? 1 : 0).rows.find(r=>r.id==='SCOPE')
+    assert.match(scope.actual,/untracked files of the installed Proof skill left out/)
+    assert.equal(scope.actual.includes('notes.txt'),extra)
+  }
+})
+test('a nested worktree is one entry whose content must stay the same', t => {
+  const start = () => {
+    const f = fixture(t,{patch:{allowedPaths:['app.mjs','.claude']}})
+    f.vcs('worktree','add','-q','.claude/worktrees/x','-b','x')
+    f.init(); f.exec(); f.observe()
+    return f
+  }
+  start().finish(0)
+  const f = start()
+  f.source('.claude/worktrees/x/app.mjs','changed')
+  assert.match(f.finish(2).reason,/Changed: \.claude\/worktrees\/x\//)
 })
