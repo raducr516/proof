@@ -45,7 +45,7 @@ test('init refuses unusable cases', t => {
   }
 })
 test('init gives the lines to print, and printing them passes', t => {
-  const f = fixture(t,{patch:{profile:'cli',variants:[],requirements:[requirement,{id:'R2',quote:'Fast',expect:'?',ambiguous:true},{id:'R3',quote:'Save',expect:'saved'}]}})
+  const f = fixture(t,{patch:{profile:'cli',options:[],variants:[],requirements:[requirement,{id:'R2',quote:'Fast',expect:'?',ambiguous:true},{id:'R3',quote:'Save',expect:'saved'}]}})
   assert.deepEqual(f.init().lines,['R1 text: <value, exit N> | --json: <value, exit N>','R3 <value, exit N>'])
 })
 test('a value printed under another label can be quoted, but not twice or from elsewhere', t => {
@@ -76,7 +76,7 @@ test('variants are combined with every requirement that does not refuse them', t
   assert.equal(f.finish(0).status,'PASS')
   const h = fixture(t,{patch:{variants:['text','--json'],requirements:[{...requirements[1],cases:['text','--json']}]}})
   assert.deepEqual(h.init().lines,['R2 text: <value> | --json: <value>'])
-  const g = fixture(t,{patch:{profile:'cli'}})
+  const g = fixture(t,{patch:{profile:'cli',options:[]}})
   assert.match(g.call(2,'init',g.dir).reason,/variants missing/)
   for (const variants of ['text',['a','a'],['a|b']]) {
     g.write('brief.json',{...g.b,variants})
@@ -84,4 +84,27 @@ test('variants are combined with every requirement that does not refuse them', t
   }
   g.write('brief.json',{...g.b,variants:[],requirements:[{...requirements[2],variants:true}]})
   assert.match(g.call(2,'init',g.dir).reason,/R3: variants can only be false/)
+})
+test('a requirement that names one option needs its value with each of the others', t => {
+  const requirements = [{id:'R1',quote:'anything above 100 counts as 100',expect:'limit=500 returns 100'},
+    {id:'R2',quote:'done must be true or false',expect:'400',cases:['maybe','empty']},
+    {id:'R3',quote:'Unlimited titles',expect:'saved'},{id:'R4',quote:'limit and done and offset together',expect:'ok'},
+    {id:'R5',quote:'offset defaults to 0',expect:'first task',options:false}]
+  const options = ['done','limit','offset']
+  const f = fixture(t,{patch:{options,requirements}})
+  assert.deepEqual(f.init().lines,['R1 alone: <value> | with done: <value> | with offset: <value>',
+    'R2 maybe: <value> | empty: <value> | with limit: <value> | with offset: <value>','R3 <value>','R4 <value>','R5 <value>'])
+  f.exec()
+  const log = r1 => f.write('observations.json',{run:f.run,action:'probe',log:r1+'\nR2 maybe, empty, with limit, with offset: 400\nR3 saved\nR4 ok\nR5 first',pass:['R1','R2','R3','R4','R5']})
+  log('R1 alone: 100 | with offset: 100')
+  assert.match(f.finish(2).repair[0].problem,/no observed value for with done\./)
+  log('R1 alone: 100 | with offset: 100 | with done=true: 100')
+  assert.equal(f.finish(0).status,'PASS')
+  const g = fixture(t,{patch:{profile:'cli',variants:['text','--json'],options:['--from','--sort'],requirements:[{id:'R1',quote:'--sort hours',expect:'largest first'}]}})
+  assert.deepEqual(g.init().lines,['R1 alone, text: <value, exit N> | alone, --json: <value, exit N> | with --from, text: <value, exit N> | with --from, --json: <value, exit N>'])
+  for (const [patch,reason] of [[{profile:'api'},/options missing/],[{options:['a','a']},/options must be/],[{options:'limit'},/options must be/],
+    [{requirements:[{id:'R1',quote:'a',expect:'b',options:true}]},/R1: options can only be false/]]) {
+    const h = fixture(t,{patch})
+    assert.match(h.call(2,'init',h.dir).reason,reason)
+  }
 })

@@ -8,7 +8,7 @@ import { fixture } from './helpers.mjs'
 // shell probe may save its output as logFile, and passing rows on labelled
 // lines may be listed in pass. Every repair problem comes back in one round.
 const two = {requirements:[{id:'R1',quote:'Save',expect:'saved'},{id:'R2',quote:'Bad JSON',expect:'400'}]}
-const api = {profile:'api',...two}
+const api = {profile:'api',options:[],...two}
 function setup(t, patch = api) {
   const f = fixture(t,{patch})
   f.init(); f.exec()

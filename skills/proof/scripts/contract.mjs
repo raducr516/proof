@@ -17,6 +17,15 @@ function combine(cases = [], variants = []) {
   return own.length ? own.flatMap(name => variants.map(variant => name+', '+variant)) : variants
 }
 
+// Options that act on the same result, such as a filter and a limit. A rule of
+// one is often lost when another is on, so a requirement that names an option
+// needs its value alone and with each of the others.
+const named = (option, value) => new RegExp('(?<![\\p{L}\\p{N}_-])'+option.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','iu').test(value)
+function together(cases, options, value) {
+  const others = options.filter(option => !named(option,value))
+  return others.length && others.length < options.length ? [...(cases ?? ['alone']),...others.map(option => 'with '+option)] : cases
+}
+
 // The line a probe should print for each manual check, ready to fill in.
 // Requirement lines carry the exit or HTTP status, so EXIT and HTTP need none.
 export function probeLines(list) {
@@ -48,16 +57,21 @@ export function checks(b, o) {
     throw Error('variants missing. List the output formats or modes that give the same result, such as ["text", "--json"], or [] when there is only one.')
   if ('variants' in b && !(Array.isArray(b.variants) && (!b.variants.length || caseList(b.variants))))
     throw Error('variants must be a list of distinct short names without | : ; or ,')
+  if (['cli','api'].includes(b.profile) && !('options' in b))
+    throw Error('options missing. List the options or parameters that act on the same result, such as ["--from", "--sort"] or ["done", "limit"], or [] when there are fewer than two.')
+  if ('options' in b && !(Array.isArray(b.options) && (!b.options.length || caseList(b.options))))
+    throw Error('options must be a list of distinct short names without | : ; or ,')
   const ids = new Set()
   const list = Array.from(b.requirements, requirement => {
-    const { id, quote, expect, ambiguous, cases, variants } = requirement ?? {}
+    const { id, quote, expect, ambiguous, cases, variants, options } = requirement ?? {}
     if (!text(id) || !/^R[1-9][0-9]*$/.test(id) || ids.has(id) ||
         !text(quote) || !text(expect) || (ambiguous !== undefined && typeof ambiguous !== 'boolean'))
       throw Error('Requirement invalid or duplicated')
     if (cases !== undefined && !caseList(cases))
       throw Error(id+': cases must be a list of distinct short names without | : ; or ,')
     if (variants !== undefined && variants !== false) throw Error(id+': variants can only be false, when they cannot matter for this requirement')
-    const all = combine(cases,variants === false ? [] : b.variants)
+    if (options !== undefined && options !== false) throw Error(id+': options can only be false, when the others cannot matter for this requirement')
+    const all = combine(options === false ? cases : together(cases,b.options ?? [],[quote,expect,...(cases ?? [])].join(' ')),variants === false ? [] : b.variants)
     ids.add(id)
     return { id, quote, expect, ...(all.length > 1 && {cases:all}), ...(ambiguous && {ambiguous}) }
   })

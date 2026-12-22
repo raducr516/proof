@@ -4,7 +4,7 @@ import { fixture } from './helpers.mjs'
 
 const two = [{id:'R1',quote:'Save',expect:'saved'},{id:'R2',quote:'Refuse x',expect:'refused'}]
 function run(t, profile, log, extra = {}) {
-  const f = fixture(t,{patch:{profile,...(profile === 'cli' && {variants:[]}),requirements:two}})
+  const f = fixture(t,{patch:{profile,options:[],...(profile === 'cli' && {variants:[]}),requirements:two}})
   f.init(); f.exec()
   f.write('observations.json',{run:f.run,action:'node probe.mjs',log,pass:['R1','R2'],...extra})
   return f

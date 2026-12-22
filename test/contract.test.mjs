@@ -63,7 +63,7 @@ test('respinge ID-uri rezervate, incorecte sau în afara verificărilor active',
 test('profile controls cannot suppress UI checks, paths are literal', () => {
   for (const [profile,control] of [['api','HTTP'],['cli','EXIT'],['lib','BOUNDARY']]) {
     assert.throws(()=>checks({...b,profile},o))
-    assert.ok(checks({...b,ui:false,profile,variants:[]},o).some(r=>r.id===control))
+    assert.ok(checks({...b,ui:false,profile,options:[],variants:[]},o).some(r=>r.id===control))
   }
   assert.deepEqual(checks({...b,level:'deep'},o).slice(-2).map(r=>r.id),['NETWORK','OVERFLOW'])
   for (const rule of ['','../app','/tmp','*','src/','a//b','./file'])
