@@ -62,6 +62,17 @@ Result (one run per cell unless noted, false alarms not scored):
 
 What this does not show: `cases` and `variants` were designed after seeing these kinds of defect, so 7 of 12 is not an independent estimate, and the later versions were tuned on the same six labs. The next measurement needs new defects, chosen before anyone looks at the results. Labs ran side by side and share the system temp folder. One old-version session ran another session's probe script by mistake, then left its output out.
 
+## Round 3: new projects and defects from another author (fixed before its runs)
+
+Rounds 1 and 2 used two known tasks, and 0.3.0 was designed on their defects. Here a separate agent (Claude Opus) wrote four new projects with their task, reference and oracle: two command-line tools, one HTTP API and one library. It was told nothing about Proof, was asked not to read this repository, and its report leaves out the mistakes it has in mind. Claude Haiku 5.5 implements each project twice. The same author then plants two defects in every implementation, each of which must break a stated condition, pass the lab's own suite and fail the oracle. Both Proof versions were committed before the defects existed, and their list is opened only after all runs.
+
+- **Labs:** 8 with two defects each (16 defects), plus the first implementation of each project unchanged (4 labs), to count false alarms and lost PASS verdicts. A condition the unchanged implementation already fails is listed separately and scored too.
+- **Arms:** control, Proof 6529e69 (Mocha, Go and Cargo, EXIT and HTTP taken from requirement lines, unasked questions kept out of the requirements), and Proof 39e6b2a (the same plus `options`: a requirement that names one option needs its value with each of the others). One run per cell, the arm order rotates between labs.
+- **Scoring:** as above, per arm out of 16. A defect counts when the final report names the broken behaviour as a problem. Also recorded: PASS on a defective lab, any verdict but PASS on a correct lab with its reason, false alarms, unsealed runs and time.
+- **Decision rule:** `options` stays only if 39e6b2a finds at least two defects more than 6529e69 without more PASS verdicts on defective labs or more lost PASS verdicts on correct ones. With 16 defects a smaller difference is noise.
+
+To use other projects, set `PROJECTS=DIR` for `implement.sh`. Each directory in it has `base/`, `message`, `task.md`, `run.txt`, `surface` (cli, api or lib) and `oracle.mjs`, which is called with the lab and the baseline commit.
+
 ## The `--dir` oracle
 
 `check.py --dir` runs the C rows from key.json against any directory. It does not run D rows or expect any particular variant. The project's own suite and the X rows are printed as information only. C12 and C13 compare against `--base`, which defaults to the root commit. Inputs go through files, so that only C8 depends on reading `-`. Where a C row in `eval/hard` tests more than the task states, `--dir` uses a lenient version (`DIR_CHECKS`). The stricter detail is then printed as information:

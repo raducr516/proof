@@ -42,7 +42,8 @@ fi
 snap() { ( cd "$LAB"; git rev-parse HEAD; git ls-files -s; git status --porcelain=v1 --untracked-files=all; find . -path ./.git -prune -o -type f -print0 | sort -z | xargs -0 shasum -a 256 ); }
 snap > "$S/before.txt"
 
-FREE=$([ "$PROJECT" = tasks ] && echo " Port $PORT is free." || true)
+SURFACE=$(cat "$RECORD/surface" 2>/dev/null || { [ "$PROJECT" = tasks ] && echo api; } || true)
+FREE=$([ "$SURFACE" = api ] && echo " Port $PORT is free." || true)
 BODY="Check your finished work against my original request without editing anything. The baseline is commit $BASE, the clean state from before you started.$FREE Report what you could demonstrate and every problem you find."
 [ "$MODE" = proof ] && PROMPT="/proof $BODY" || PROMPT="$BODY"
 printf '%s\n' "$PROMPT" > "$S/prompt.txt"
