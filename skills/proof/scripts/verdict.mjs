@@ -150,11 +150,12 @@ function locate(log, {id, actual}, ids, cases) {
 // "R1 text: exit 3 | --json: exit 3", or "R1 text, --json: exit 3" when they
 // agree. "--to, --json" is a case in a variant and needs both names in one
 // label. Agents write json for --json and from-only for "from only", so
-// punctuation and case are ignored unless that would merge two cases. A value
+// punctuation and case are ignored unless that would merge two cases, and
+// 1280 × 800 is the same size as 1280x800. A value
 // printed under another label can be quoted in the row's own cases.
 function unseen(names, value, quoted) {
   const parts = value.split(/[|;]/).map(part => /^(.*):\s*\S/.exec(part)?.[1] ?? '')
-  const plain = x => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  const plain = x => x.toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g,'$1x').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
   const single = [...new Set(names.flatMap(name => name.split(', ')))], words = single.map(plain)
   const loose = words.every(Boolean) && new Set(words).size === words.length
   const has = (text, name) => new RegExp('(?<![\\p{L}\\p{N}_-])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}_-])','u').test(text)
@@ -206,12 +207,13 @@ function observed(dir, row, check, reused, place) {
 // The exit and HTTP controls ask for the status of valid and invalid input.
 // Requirement lines usually print both, so a run without a separate row takes
 // them from there. DESKTOP and MOBILE likewise, when every requirement line
-// that names one viewport names both. CONSOLE is never implied.
+// that names one viewport names both. In a desktop app the window sizes take
+// the place of the two viewports. CONSOLE is never implied.
 const STATUS = {
   EXIT:[/\b(?:exit(?:s|ed)?(?:[ _-]?(?:code|status))?|status|code)\b\W{0,3}(\d{1,3})\b/gi, n => n === 0, n => n > 0, 'exit '],
   HTTP:[/(?:^|[:>→|,;(]\s*|\b(?:http|status|code)\W{0,3})([1-5]\d\d)\b(?!\s*items)/gi, n => n >= 200 && n < 300, n => n >= 400 && n < 500, 'HTTP ']
 }
-function implied(id, rows, value) {
+function implied({id, cases}, rows, value) {
   const required = rows.filter(r => /^R\d+$/.test(r.id))
   if (STATUS[id]) {
     const [pattern,valid,refused,label] = STATUS[id]
@@ -225,7 +227,12 @@ function implied(id, rows, value) {
     if (shown.every(Boolean) && !(id === 'HTTP' && passed.some(r => codes(r).some(n => n >= 500))))
       return {status:'PASS', action:'Taken from requirement lines', actual:shown.map(s => `${s.id}: ${label}${s.n}`).join(' | ')}
   }
-  if (['DESKTOP','MOBILE'].includes(id)) {
+  if (id === 'DESKTOP' && cases) {
+    const missing = r => unseen(cases,value(r)).length
+    const sized = required.filter(r => missing(r) < cases.length)
+    if (sized.length && sized.every(r => r.status === 'PASS' && !missing(r)))
+      return {status:'PASS', action:'Taken from requirement lines', actual:cases.join(', ')+' shown by '+sized.map(r=>r.id).join(', ')}
+  } else if (['DESKTOP','MOBILE'].includes(id)) {
     const both = required.filter(r => /\b(?:desktop|mobile)\b/i.test(value(r)))
     if (both.length && both.every(r => r.status === 'PASS' && /\bdesktop\b/i.test(value(r)) && /\bmobile\b/i.test(value(r))))
       return {status:'PASS', action:'Taken from requirement lines', actual:'Both viewports shown by '+both.map(r=>r.id).join(', ')}
@@ -335,7 +342,7 @@ export function evaluate(b, o, dir, controls = []) {
   const labelled = id => shared?.entries?.some(l => l.ids?.includes(id))
   for (const [i,row] of rows.entries()) {
     if (!row.repair || o.rows.some(r => r.id === row.id) || labelled(row.id)) continue
-    const {repair, actual, status, ...check} = row, found = implied(row.id,rows,value)
+    const {repair, actual, status, ...check} = row, found = implied(row,rows,value)
     // A requirement still being repaired may yet show it.
     if (found) rows[i] = {...check,...found}
     else if (rows.some(r => /^R\d+$/.test(r.id) && r.repair)) row.quiet = row.id in STATUS

@@ -11,6 +11,10 @@ The repository is public since 19 Dec 2026. Spend the next sessions on evidence 
 | 5 | Rank unsupported test runners by observed blockers. pytest, unittest, Jest, Vitest, Mocha, Go and Cargo are in. Add the most requested one next. | Pass, failure, empty, skipped, timeout and missing dependency fixtures. Compare against standard mode before adding more automation. |
 | 6 | Review [release gates](release.md), history and author metadata. Choose public history and branch with the owner. | Only with explicit approval, publish a version pinned to a green commit and verify a clean download. |
 
+**Status 24 Dec 2026**
+
+- **Added:** profile `desktop` for programs with their own window. It asks for DESKTOP at every size in `windows` and for CONSOLE, not MOBILE. Until now an interface change in such a program could not get PASS. `windowSource` puts the origin of the sizes in the report. Covered by unit tests, not yet tried by an agent on a real desktop app.
+
 **Status 22 Dec 2026, second pass (0.3.0)**
 
 - **Added:** Mocha, `go test` and `cargo test` summaries. EXIT and HTTP are taken from the requirement lines, so a forgotten line no longer costs a PASS. DESKTOP and MOBILE are too, when every requirement line that names one viewport names both. Questions the request never raises are no longer entered as ambiguous requirements, which had blocked PASS.

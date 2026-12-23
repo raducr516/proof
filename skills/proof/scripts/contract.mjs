@@ -17,6 +17,9 @@ function combine(cases = [], variants = []) {
   return own.length ? own.flatMap(name => variants.map(variant => name+', '+variant)) : variants
 }
 
+// Window sizes a desktop app must work at, in logical pixels: "1280x800".
+const windowList = x => caseList(x) && x.every(size => /^[1-9]\d{2,4}x[1-9]\d{2,4}$/.test(size))
+
 // The line a probe should print for each manual check, ready to fill in.
 // Requirement lines carry the exit or HTTP status, so EXIT and HTTP need none.
 export function probeLines(list) {
@@ -30,9 +33,17 @@ export function checks(b, o) {
       !text(b.scope) || !(b.base === null || text(b.base)) ||
       !Array.isArray(b.requirements) || !b.requirements.length ||
       !Array.isArray(o.rows)) throw Error('Invalid structure or mismatched run')
-  if (b.profile !== undefined && !['web','api','cli','lib'].includes(b.profile))
+  if (b.profile !== undefined && !['web','desktop','api','cli','lib'].includes(b.profile))
     throw Error('Invalid profile')
-  if (b.ui && b.profile && b.profile !== 'web') throw Error('UI requires the web profile')
+  if (b.ui && b.profile && !['web','desktop'].includes(b.profile)) throw Error('UI requires the web or desktop profile')
+  // Leaving MOBILE out is a claim about the app, so the report says where the
+  // window sizes come from.
+  if (b.profile === 'desktop') {
+    if (!windowList(b.windows))
+      throw Error('windows must list the distinct window sizes the app has to work at, such as ["1280x800", "1024x700"]')
+    if (!text(b.windowSource))
+      throw Error('windowSource missing. Say where the window sizes come from: the task, the user\'s answer or a file such as src-tauri/tauri.conf.json.')
+  } else if ('windows' in b || 'windowSource' in b) throw Error('windows and windowSource require the desktop profile')
   for (const key of ['allowedPaths','forbiddenPaths']) {
     if (key in b && (!Array.isArray(b[key]) || !b[key].length || !b[key].every(pathRule)))
       throw Error('Invalid path rules: '+key)
@@ -67,13 +78,17 @@ export function checks(b, o) {
     throw Error('noPathLimits cannot be combined with allowedPaths or forbiddenPaths')
   if (!b.allowedPaths && !b.forbiddenPaths && !b.noPathLimits && !b.stabilityOnly)
     throw Error('Path limits missing. Add allowedPaths or forbiddenPaths from the task, or "noPathLimits": true only when the task sets no limit on which files may change.')
-  const add = (id, expect, quote = '') => {
+  const add = (id, expect, quote = '', cases) => {
     ids.add(id)
-    list.push({ id, quote, expect })
+    list.push({ id, quote, expect, ...(cases && {cases}) })
   }
   add('SUITE', 'Relevant tests pass')
   add('SCOPE', 'Changes stay within the requested scope', b.scope)
-  if (b.ui || b.profile === 'web') {
+  if (b.profile === 'desktop') {
+    add('DESKTOP', 'Usable flow in the app window at '+b.windows.map(size => size.replace('x',' × ')).join(', '),
+      'Window sizes from: '+b.windowSource, [...b.windows])
+    add('CONSOLE', 'No new errors in the app console or log in the tested flow')
+  } else if (b.ui || b.profile === 'web') {
     add('DESKTOP', 'Usable flow at 1440 × 900')
     add('MOBILE', 'Usable flow at 390 × 844')
     add('CONSOLE', 'No new console errors in the tested flow')
